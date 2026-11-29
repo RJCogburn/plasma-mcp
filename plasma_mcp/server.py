@@ -6,9 +6,10 @@ from __future__ import annotations
 
 from mcp.server.mcpserver import MCPServer
 
+from . import __version__
 from .tools import media, notifications, settings, theme, windows
 
-mcp = MCPServer("plasma")
+mcp = MCPServer("plasma", version=__version__)
 
 
 @mcp.tool()

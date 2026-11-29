@@ -29,6 +29,26 @@ browser", "switch to a dark theme" or "tell me when the build notification arriv
 
 ## Install
 
+### From a release
+
+Install the MCP server as a user tool:
+
+```sh
+uv tool install plasma-mcp
+```
+
+The executable will be available as `plasma-mcp`.
+
+Register it with Claude Code:
+
+```sh
+claude mcp add --scope user plasma -- plasma-mcp
+```
+
+For another MCP client, configure it to run `plasma-mcp` over stdio.
+
+### From source
+
 ```sh
 git clone https://github.com/RJCogburn/plasma-mcp.git
 cd plasma-mcp
@@ -45,10 +65,18 @@ Start a new Claude Code session; the tools appear as `mcp__plasma__*`.
 
 For other MCP clients, run the stdio command `uv --directory /path/to/plasma-mcp run plasma-mcp`.
 
-For the theme tools, also install KDE Customizer:
+### Theme tools (optional)
+
+Either install method needs KDE Customizer for the theme tools:
 
 ```sh
-uv tool install --editable /path/to/kde-customizer
+uv tool install git+https://github.com/RJCogburn/kde-customizer
+```
+
+### Upgrading
+
+```sh
+uv tool upgrade plasma-mcp
 ```
 
 ## Tools

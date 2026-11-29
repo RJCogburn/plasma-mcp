@@ -1,4 +1,4 @@
-"""Theming by wrapping KDE Customizer's `kdec` CLI (~/Desktop/Dev/kde-customizer).
+"""Theming by wrapping KDE Customizer's `kdec` CLI (github.com/RJCogburn/kde-customizer).
 
 We shell out instead of importing it: kdec owns the theme format and its built
 install.sh is the single install path. We add what an agent needs on top:
@@ -28,7 +28,7 @@ def _kdec() -> str:
     exe = os.environ.get("KDEC") or shutil.which("kdec") or str(Path.home() / ".local/bin/kdec")
     if not Path(exe).exists():
         raise RuntimeError("kdec not found: install KDE Customizer "
-                           "(uv tool install --editable ~/Desktop/Dev/kde-customizer)")
+                           "(uv tool install git+https://github.com/RJCogburn/kde-customizer)")
     return exe
 
 

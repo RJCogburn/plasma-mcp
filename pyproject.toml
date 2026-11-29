@@ -1,19 +1,36 @@
 [project]
 name = "plasma-mcp"
-version = "0.0.1"
-description = "MCP server that lets agents see and control a KDE Plasma 6 desktop through D-Bus, safely"
+version = "0.1.0"
+description = "Safely control KDE Plasma 6 desktops from MCP agents"
+readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = ["mcp>=2,<3", "dbus-next>=0.2.3"]
+authors = [{ name = "RJCogburn" }]
+keywords = ["mcp", "kde", "plasma", "dbus", "desktop", "ai-agents"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Desktop Environment",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Desktop Environment",
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["build>=1.2", "pytest>=8"]
+
+[project.urls]
+Homepage = "https://github.com/RJCogburn/plasma-mcp"
+Repository = "https://github.com/RJCogburn/plasma-mcp"
+Issues = "https://github.com/RJCogburn/plasma-mcp/issues"
 
 [project.scripts]
 plasma-mcp = "plasma_mcp.server:main"
 
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
