@@ -11,7 +11,7 @@ authors = [{ name = "RJCogburn" }]
 keywords = ["mcp", "kde", "plasma", "dbus", "desktop", "ai-agents"]
 classifiers = [
     "Development Status :: 4 - Beta",
-    "Environment :: Desktop Environment",
+    "Environment :: X11 Applications :: KDE",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
