@@ -37,4 +37,7 @@ def undo_last() -> str:
     snap = snapshots.latest()
     if not snap:
         return "nothing to undo"
-    return "restored: " + ", ".join(snapshots.restore(snap))
+    import json
+    reason = json.loads((snap / "manifest.json").read_text()).get("reason", "")
+    restored = snapshots.restore(snap)
+    return f"undid '{reason}'" + (f"; restored: {', '.join(restored)}" if restored else "")

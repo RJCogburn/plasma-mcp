@@ -22,12 +22,32 @@ from dbus_next.aio import MessageBus
 from dbus_next.service import ServiceInterface, method
 
 from . import kwin, policy
+from .desktop import DESKTOP, GNOME, KDE, OTHER
 from .tools import clipboard, notifications, power
 
 # kind -> permission tier needed to subscribe to / read it
 KINDS = {"windows": "read", "desktops": "read", "media": "read", "config": "read",
          "screen": "read", "notifications": "private", "clipboard": "private", "power": "read"}
 BATTERY_STEP = 5  # report battery_level each time the percentage crosses a multiple of this
+# Kinds each desktop can deliver (windows/desktops need KWin, clipboard needs Klipper).
+DESKTOP_KINDS = {KDE: set(KINDS), GNOME: {"media", "config", "screen", "notifications", "power"},
+                 OTHER: {"media", "notifications", "power"}}
+DCONF = "ca.desrt.dconf.Writer"
+GNOME_SCREENSAVER = "org.gnome.ScreenSaver"
+GNOME_MATCHES = {  # replace the KDE rules for these kinds on GNOME
+    "config": [f"type='signal',interface='{DCONF}',member='Notify'"],
+    "screen": [f"type='signal',interface='{GNOME_SCREENSAVER}',member='ActiveChanged'"],
+}
+
+
+def available_kinds() -> set[str]:
+    return DESKTOP_KINDS.get(DESKTOP, DESKTOP_KINDS[OTHER])
+
+
+def _matches(kind: str) -> list[str]:
+    if DESKTOP == GNOME and kind in GNOME_MATCHES:
+        return GNOME_MATCHES[kind]
+    return MATCHES.get(kind, [])
 
 SYSTEM_MATCHES = [  # power kind, on the system bus
     f"type='signal',sender='{power.UPOWER}',interface='{power.PROPS}',member='PropertiesChanged'",
@@ -156,9 +176,10 @@ class Hub:
 
     # -- subscriptions ----------------------------------------------------------------------
     async def subscribe(self, kinds: list[str]) -> dict:
-        bad = [k for k in kinds if k not in KINDS]
+        bad = [k for k in kinds if k not in available_kinds()]
         if bad:
-            raise ValueError(f"unknown event kinds {bad}; available: {sorted(KINDS)}")
+            raise ValueError(f"unknown or unsupported event kinds {bad} on this desktop "
+                             f"({DESKTOP}); available: {sorted(available_kinds())}")
         for k in kinds:
             policy.require(KINDS[k])
         if self.bus is None:
@@ -167,7 +188,7 @@ class Hub:
             self.bus.export(EV_PATH, _Endpoint(self))
         for k in kinds:
             if k not in self.active:
-                for rule in MATCHES.get(k, []):
+                for rule in _matches(k):
                     await self._dbus("AddMatch", rule)
                 start = getattr(self, f"_start_{k}", None)
                 if start:
@@ -181,7 +202,7 @@ class Hub:
                 continue
             self.active.discard(k)
             try:
-                for rule in MATCHES.get(k, []):
+                for rule in _matches(k):
                     await self._dbus("RemoveMatch", rule)
                 stop = getattr(self, f"_stop_{k}", None)
                 if stop:
@@ -218,9 +239,10 @@ class Hub:
         self._desktops = {d[1]: d[2] for d in v.value}
 
     async def _start_screen(self):
+        svc = (GNOME_SCREENSAVER, "/org/gnome/ScreenSaver") if DESKTOP == GNOME else \
+            ("org.freedesktop.ScreenSaver", "/ScreenSaver")
         try:
-            (self._locked,) = await self._call("org.freedesktop.ScreenSaver", "/ScreenSaver",
-                                               "org.freedesktop.ScreenSaver", "GetActive")
+            (self._locked,) = await self._call(svc[0], svc[1], svc[0], "GetActive")
         except RuntimeError:
             self._locked = None
 
@@ -392,7 +414,8 @@ class Hub:
         i, m, a = msg.interface, msg.member, self.active
         if i == VDM and "desktops" in a:
             self._on_desktop(m, msg.body)
-        elif i == "org.freedesktop.ScreenSaver" and m == "ActiveChanged" and "screen" in a:
+        elif i in ("org.freedesktop.ScreenSaver", GNOME_SCREENSAVER) and m == "ActiveChanged" \
+                and "screen" in a:
             locked = bool(msg.body[0])
             if locked != self._locked:  # KDE emits this on two object paths
                 self._locked = locked
@@ -400,6 +423,11 @@ class Hub:
         elif i == "org.kde.kconfig.notify" and m == "ConfigChanged" and "config" in a:
             changes = {g: sorted(_str(k) for k in keys) for g, keys in msg.body[0].items()}
             self.emit("config", "config_changed", file=_config_file(msg.path), changes=changes)
+        elif i == DCONF and m == "Notify" and "config" in a:
+            # body: (prefix, relative keys, tag); a single changed key comes as prefix = full path
+            prefix, rel = msg.body[0], list(msg.body[1]) or [""]
+            self.emit("config", "config_changed", source="dconf",
+                      keys=sorted(prefix + r for r in rel))
         elif i == "org.freedesktop.DBus.Properties" and m == "PropertiesChanged" \
                 and msg.path == MPRIS_PATH and "media" in a:
             self._on_media(msg.sender, msg.body[1])

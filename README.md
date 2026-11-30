@@ -10,6 +10,9 @@ simulated clicks.
 Every write can be previewed and undone. Ask your agent to "tile my editor next to the
 browser", "switch to a dark theme" or "tell me when the build notification arrives".
 
+**GNOME (beta):** the same server also runs on GNOME. It detects the desktop at startup
+and offers the tools that desktop supports. See [GNOME](#gnome).
+
 Questions, ideas or something to show? Join the
 [Discussions](https://github.com/RJCogburn/plasma-mcp/discussions). Bugs go in
 [Issues](https://github.com/RJCogburn/plasma-mcp/issues).
@@ -19,6 +22,7 @@ Questions, ideas or something to show? Join the
 - [Requirements](#requirements)
 - [Install](#install)
 - [Tools](#tools)
+- [GNOME](#gnome)
 - [Permissions](#permissions)
 - [Undo and snapshots](#undo-and-snapshots)
 - [How it works](#how-it-works)
@@ -202,6 +206,36 @@ media, then tell me when a new window opens". Events are kept until they're read
 nothing is lost between calls. The buffer holds the last 1000, and `poll_events` reports
 `missed` if older ones were dropped.
 
+## GNOME
+
+On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 20 tools. Media,
+notifications (Do Not Disturb = GNOME's notification banners off), power, events and
+`undo_last` work as on KDE. These tools have GNOME versions:
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `get_setting` | read | Read a gsettings value, e.g. `org.gnome.desktop.interface` / `color-scheme`. |
+| `list_settings` | read | List schemas, or one schema's keys with values and summaries. |
+| `set_setting` | write | Write a gsettings value. **Dry run by default**; shows the allowed range. |
+| `current_theme` | read | Dark/light preference, accent color, GTK, icon and cursor themes. |
+| `theme_options` | read | The allowed accent colors and color schemes, and the installed themes. |
+| `set_theme` | write | Change any of those. **Dry run by default.** |
+| `list_shortcuts` | read | Window manager, Shell and media-key shortcuts, e.g. `Super+Shift+Left`. |
+| `set_shortcut` | write | Set or disable a shortcut; refuses keys already in use. **Dry run by default.** |
+
+Event kinds on GNOME: `media`, `power`, `notifications`, `screen` (lock/unlock) and
+`config` (`config_changed` lists the changed dconf keys).
+
+Undo works the same way: `undo_last` puts each changed key back, or resets it to its
+default if it was never set, so dconf ends up exactly as it was.
+
+Not on GNOME yet: windows and the clipboard (GNOME's Wayland session has no public API for
+them; they will need a GNOME Shell extension), invoking shortcuts, and panels/widgets
+(no GNOME equivalent). On other desktops, the desktop-independent tools (media,
+notifications, power, events) are available.
+
+Tested on Fedora 44 with GNOME 50.
+
 ## Permissions
 
 Tools are grouped into tiers. You choose which tiers are enabled in
@@ -271,8 +305,9 @@ Two KDE details matter here:
 
 ## Limitations
 
-- **Plasma 6 only.** The KWin scripting API changed between Plasma versions; no GNOME
-  backend yet.
+- **Plasma 6, or GNOME with a smaller tool set.** The KWin scripting API changed between
+  Plasma versions, so Plasma 5 isn't supported. On GNOME, see [GNOME](#gnome) for what's
+  missing.
 - **No synthetic keyboard or mouse input.** On Wayland that needs ydotool, libei or the
   RemoteDesktop portal, and it is out of scope for now.
 - **No screenshots yet.** When they come, they will go through xdg-desktop-portal so you

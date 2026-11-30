@@ -9,6 +9,10 @@ from contextlib import asynccontextmanager
 from mcp.server.mcpserver import MCPServer
 
 from . import __version__, events, policy
+from .desktop import DESKTOP, GNOME, KDE
+from .gnome import gsettings as gnome_settings
+from .gnome import shortcuts as gnome_shortcuts
+from .gnome import theme as gnome_theme
 from .tools import (clipboard, media, notifications, panels, power, settings, shortcuts, theme,
                     windows)
 
@@ -24,83 +28,93 @@ async def _lifespan(_server):
 mcp = MCPServer("plasma", version=__version__, lifespan=_lifespan)
 
 
-@mcp.tool()
+def tool(*desktops: str, name: str | None = None):
+    """Register an MCP tool only on the given desktops (all when none are given). KDE and
+    GNOME variants of the same tool share `name`."""
+    def deco(fn):
+        if not desktops or DESKTOP in desktops:
+            mcp.tool(name=name)(fn)
+        return fn
+    return deco
+
+
+@tool(KDE)
 def get_setting(file: str, group: str, key: str) -> str:
     """Read a KConfig value, e.g. file='kwinrc', group='Windows', key='FocusPolicy'.
     Nested groups use '/', e.g. 'Containments/1/General'."""
     return settings.get_setting(file, group, key)
 
 
-@mcp.tool()
+@tool(KDE)
 def set_setting(file: str, group: str, key: str, value: str, dry_run: bool = True) -> str:
     """Write a KConfig value. Defaults to dry_run=True: show the change first, then call
     again with dry_run=False. Every real write is snapshotted; use undo_last to revert."""
     return settings.set_setting(file, group, key, value, dry_run)
 
 
-@mcp.tool()
+@tool()
 def undo_last() -> str:
     """Restore the config files from the most recent snapshot."""
     return settings.undo_last()
 
 
-@mcp.tool()
+@tool()
 async def media_status() -> list[dict]:
     """List MPRIS media players with playback status and current track."""
     return await media.media_status()
 
 
-@mcp.tool()
+@tool()
 async def media_play_pause(player: str) -> str:
     """Toggle play/pause on a player (name as returned by media_status)."""
     return await media.media_play_pause(player)
 
 
-@mcp.tool()
+@tool(KDE)
 async def list_windows() -> dict:
     """List normal windows (id, app, caption, desktops, geometry, active/minimized) plus
     the virtual desktops. Use the `id` with focus / move_to_desktop / tile."""
     return await windows.list_windows()
 
 
-@mcp.tool()
+@tool(KDE)
 async def focus_window(window_id: str) -> dict:
     """Activate a window (un-minimizes it and switches to its desktop)."""
     return await windows.focus(window_id)
 
 
-@mcp.tool()
+@tool(KDE)
 async def move_to_desktop(window_id: str, desktop: str) -> dict:
     """Move a window to a virtual desktop, given by name or 1-based number."""
     return await windows.move_to_desktop(window_id, desktop)
 
 
-@mcp.tool()
+@tool(KDE)
 async def tile_window(window_id: str, mode: str) -> dict:
     """Tile a window: left, right, top, bottom (quick tile halves), maximize, unmaximize.
     Activates the window first."""
     return await windows.tile(window_id, mode)
 
 
-@mcp.tool()
+@tool(KDE)
 def current_theme() -> dict:
     """Current look-and-feel package, color scheme, Plasma style, icons and cursor."""
     return theme.current_theme()
 
 
-@mcp.tool()
+@tool(KDE)
 def theme_guide() -> str:
     """KDE Customizer's theme spec format (TOML). Read this before writing a theme spec."""
     return theme.theme_guide()
 
 
-@mcp.tool()
+@tool(KDE)
 def check_theme(spec: str) -> str:
     """Validate a KDE Customizer theme spec (.toml path): contrast + missing installed themes."""
     return theme.check_theme(spec)
 
 
-@mcp.tool()
+@tool(KDE)
 def apply_theme(spec: str, layout: bool = False, dry_run: bool = True) -> str:
     """Build and apply a KDE Customizer theme spec (.toml path). Defaults to dry_run=True,
     which shows the check result and the exact install script. layout=True also replaces
@@ -109,7 +123,7 @@ def apply_theme(spec: str, layout: bool = False, dry_run: bool = True) -> str:
     return theme.apply_theme(spec, layout, dry_run)
 
 
-@mcp.tool()
+@tool()
 async def notify(summary: str, body: str = "", urgency: str = "normal",
                  timeout_ms: int = -1, icon: str = "") -> int:
     """Show a desktop notification; returns its id. urgency: low | normal | critical
@@ -118,19 +132,19 @@ async def notify(summary: str, body: str = "", urgency: str = "normal",
                                       timeout_ms=timeout_ms, icon=icon)
 
 
-@mcp.tool()
+@tool()
 async def close_notification(notification_id: int) -> str:
     """Close a notification previously returned by notify."""
     return await notifications.close_notification(notification_id)
 
 
-@mcp.tool()
+@tool()
 async def notification_status() -> dict:
     """Notification server info and whether Do Not Disturb is on."""
     return await notifications.notification_status()
 
 
-@mcp.tool()
+@tool()
 async def watch_notifications(seconds: float = 10.0, max_count: int = 20,
                               app_filter: str | None = None) -> list[dict]:
     """Collect notifications sent by ANY app for up to `seconds` (max 120). Reads private
@@ -138,14 +152,14 @@ async def watch_notifications(seconds: float = 10.0, max_count: int = 20,
     return await notifications.watch_notifications(seconds, max_count, app_filter)
 
 
-@mcp.tool()
+@tool()
 async def power_status() -> dict:
     """AC vs battery, the lid, laptop batteries and wireless peripherals (mouse, keyboard,
     headset: percentage, state, warning, minutes to empty/full) and the power profile."""
     return await power.power_status()
 
 
-@mcp.tool()
+@tool()
 async def set_power_profile(profile: str, dry_run: bool = True) -> str:
     """Switch the power profile (usually power-saver / balanced / performance; see
     power_status). dry_run=True by default. Not a config file, so not in undo_last: the
@@ -153,7 +167,7 @@ async def set_power_profile(profile: str, dry_run: bool = True) -> str:
     return await power.set_power_profile(profile, dry_run)
 
 
-@mcp.tool()
+@tool(KDE)
 async def list_shortcuts(search: str | None = None, key: str | None = None,
                          component: str | None = None, assigned_only: bool = False,
                          max_results: int = 200) -> dict:
@@ -163,7 +177,7 @@ async def list_shortcuts(search: str | None = None, key: str | None = None,
     return await shortcuts.list_shortcuts(search, key, component, assigned_only, max_results)
 
 
-@mcp.tool()
+@tool(KDE)
 async def set_shortcut(component: str, action: str, keys: list[str],
                        dry_run: bool = True) -> dict:
     """Set an action's global shortcut keys, e.g. keys=['Meta+Shift+T']; keys=[] removes
@@ -173,7 +187,7 @@ async def set_shortcut(component: str, action: str, keys: list[str],
     return await shortcuts.set_shortcut(component, action, keys, dry_run)
 
 
-@mcp.tool()
+@tool(KDE)
 async def invoke_shortcut(component: str, action: str, dry_run: bool = True) -> str:
     """Trigger a global shortcut's action directly (no key press is simulated). Some
     actions log out, shut down or close windows without asking, so this needs the
@@ -181,28 +195,28 @@ async def invoke_shortcut(component: str, action: str, dry_run: bool = True) -> 
     return await shortcuts.invoke_shortcut(component, action, dry_run)
 
 
-@mcp.tool()
+@tool(KDE)
 async def get_clipboard(max_chars: int = 10_000) -> dict:
     """The current clipboard text (text, length, truncated). Clipboards often hold
     passwords and private messages, so this needs the 'private' tier."""
     return await clipboard.get_clipboard(max_chars)
 
 
-@mcp.tool()
+@tool(KDE)
 async def clipboard_history(max_items: int = 10, max_chars: int = 2_000) -> list[dict]:
     """Recent clipboard entries, newest first (index 0 is the current clipboard). Needs
     the 'private' tier."""
     return await clipboard.clipboard_history(max_items, max_chars)
 
 
-@mcp.tool()
+@tool(KDE)
 async def set_clipboard(text: str, dry_run: bool = True) -> str:
     """Put text on the clipboard so the user can paste it. dry_run=True by default. The
     previous contents stay in clipboard history (not in undo_last)."""
     return await clipboard.set_clipboard(text, dry_run)
 
 
-@mcp.tool()
+@tool(KDE)
 async def list_panels() -> dict:
     """Panels (id, screen, location, height, alignment, hiding, length_mode, floating and
     their widgets in on-screen order) and desktops (wallpaper plugin, desktop widgets).
@@ -210,21 +224,21 @@ async def list_panels() -> dict:
     return await panels.list_panels()
 
 
-@mcp.tool()
+@tool(KDE)
 async def list_widget_types(search: str | None = None) -> list[dict]:
     """Installed widget plugins (e.g. org.kde.plasma.digitalclock), with name/description
     when the widget ships them. `search` filters by substring."""
     return await panels.list_widget_types(search)
 
 
-@mcp.tool()
+@tool(KDE)
 async def get_widget_config(widget_id: int, group: str = "General") -> dict:
     """A widget's config values in one group (nested groups use '/'), plus its subgroups.
     Most widgets keep their options in 'General' or 'Appearance'."""
     return await panels.get_widget_config(widget_id, group)
 
 
-@mcp.tool()
+@tool(KDE)
 async def add_widget(plugin: str, container_id: int, before_widget_id: int | None = None,
                      dry_run: bool = True) -> dict:
     """Add a widget to a panel or desktop (container_id from list_panels). In a panel it
@@ -233,14 +247,14 @@ async def add_widget(plugin: str, container_id: int, before_widget_id: int | Non
     return await panels.add_widget(plugin, container_id, before_widget_id, dry_run)
 
 
-@mcp.tool()
+@tool(KDE)
 async def remove_widget(widget_id: int, dry_run: bool = True) -> dict:
     """Remove a widget from its panel or desktop. Needs the 'dangerous' tier; dry_run=True
     by default. Snapshotted; undo_last restores it with its settings."""
     return await panels.remove_widget(widget_id, dry_run)
 
 
-@mcp.tool()
+@tool(KDE)
 async def set_panel(panel_id: int, location: str | None = None, height: int | None = None,
                     alignment: str | None = None, hiding: str | None = None,
                     length_mode: str | None = None, floating: bool | None = None,
@@ -253,7 +267,7 @@ async def set_panel(panel_id: int, location: str | None = None, height: int | No
                                   length_mode, floating, dry_run)
 
 
-@mcp.tool()
+@tool(KDE)
 async def add_panel(location: str = "top", screen: int = 0, widgets: list[str] | None = None,
                     dry_run: bool = True) -> dict:
     """Create a panel on a screen (0-based) with the given widget plugins in order. Needs
@@ -261,14 +275,14 @@ async def add_panel(location: str = "top", screen: int = 0, widgets: list[str] |
     return await panels.add_panel(location, screen, widgets, dry_run)
 
 
-@mcp.tool()
+@tool(KDE)
 async def remove_panel(panel_id: int, dry_run: bool = True) -> dict:
     """Remove a panel and all its widgets. Needs the 'dangerous' tier; dry_run=True by
     default (shows what's on it). Snapshotted; undo_last brings it back."""
     return await panels.remove_panel(panel_id, dry_run)
 
 
-@mcp.tool()
+@tool(KDE)
 async def set_widget_config(widget_id: int, group: str, key: str, value: str,
                             dry_run: bool = True) -> dict:
     """Set one widget option, e.g. a digital clock's group='Appearance' key='showSeconds'
@@ -277,7 +291,7 @@ async def set_widget_config(widget_id: int, group: str, key: str, value: str,
     return await panels.set_widget_config(widget_id, group, key, value, dry_run)
 
 
-@mcp.tool()
+@tool()
 async def subscribe_events(kinds: list[str]) -> dict:
     """Start buffering desktop events in the background, then read them with poll_events.
     Kinds: windows (window_opened / window_closed / window_focused), desktops
@@ -293,7 +307,7 @@ async def subscribe_events(kinds: list[str]) -> dict:
     return await events.HUB.subscribe(kinds)
 
 
-@mcp.tool()
+@tool()
 async def poll_events(cursor: int = 0, wait_seconds: float = 0, max_count: int = 50,
                       kinds: list[str] | None = None) -> dict:
     """Get buffered events with seq > cursor (oldest first) plus the next `cursor` to pass
@@ -305,10 +319,77 @@ async def poll_events(cursor: int = 0, wait_seconds: float = 0, max_count: int =
                                  allowed=events.allowed_kinds())
 
 
-@mcp.tool()
+@tool()
 async def unsubscribe_events(kinds: list[str] | None = None) -> dict:
     """Stop listening for the given event kinds (all when omitted)."""
     return await events.HUB.unsubscribe(kinds)
+
+
+# -- GNOME backend (phase 1: gsettings; windows/clipboard need a Shell extension) ------
+@tool(GNOME, name="get_setting")
+def gnome_get_setting(schema: str, key: str) -> str:
+    """Read a gsettings value as GVariant text, e.g. schema='org.gnome.desktop.interface',
+    key='color-scheme'. Relocatable schemas: 'schema:/path/'. Discover keys with
+    list_settings."""
+    return gnome_settings.get_setting(schema, key)
+
+
+@tool(GNOME, name="set_setting")
+def gnome_set_setting(schema: str, key: str, value: str, dry_run: bool = True) -> str:
+    """Write a gsettings value (GVariant text: 'text' or a bare word for strings, true,
+    42, ['a', 'b']). dry_run=True by default shows the old value and the allowed range.
+    Snapshotted; undo_last restores the old value (or the default)."""
+    return gnome_settings.set_setting(schema, key, value, dry_run)
+
+
+@tool(GNOME)
+def list_settings(schema: str | None = None, search: str | None = None) -> dict:
+    """Without `schema`: installed gsettings schemas (`search` filters). With `schema`: its
+    keys, current values and one-line summaries."""
+    return gnome_settings.list_settings(schema, search)
+
+
+@tool(GNOME, name="current_theme")
+def gnome_current_theme() -> dict:
+    """Dark/light preference (color_scheme), accent color, GTK, icon and cursor themes."""
+    return gnome_theme.current_theme()
+
+
+@tool(GNOME)
+def theme_options() -> dict:
+    """Allowed values for set_theme: color schemes, accent colors and installed GTK, icon
+    and cursor themes."""
+    return gnome_theme.theme_options()
+
+
+@tool(GNOME)
+def set_theme(color_scheme: str | None = None, accent_color: str | None = None,
+              gtk_theme: str | None = None, icon_theme: str | None = None,
+              cursor_theme: str | None = None, dry_run: bool = True) -> str:
+    """Change GNOME's appearance, e.g. color_scheme='prefer-dark', accent_color='teal'.
+    Only the given ones change; values are checked against theme_options. dry_run=True by
+    default. Snapshotted; undo_last reverts."""
+    return gnome_theme.set_theme(color_scheme, accent_color, gtk_theme, icon_theme,
+                                 cursor_theme, dry_run)
+
+
+@tool(GNOME, name="list_shortcuts")
+def gnome_list_shortcuts(search: str | None = None, key: str | None = None,
+                         component: str | None = None, assigned_only: bool = False,
+                         max_results: int = 200) -> dict:
+    """Keyboard shortcuts (window manager, Shell, media keys): schema (component), key
+    (action), summary and current/default keys like 'Super+Shift+Left'. `key` finds what
+    uses a combination; `component` filters by schema."""
+    return gnome_shortcuts.list_shortcuts(search, key, component, assigned_only, max_results)
+
+
+@tool(GNOME, name="set_shortcut")
+def gnome_set_shortcut(component: str, action: str, keys: list[str],
+                       dry_run: bool = True) -> dict:
+    """Set a shortcut's keys, e.g. keys=['Super+Shift+T']; keys=[] disables it. Ids come
+    from list_shortcuts. Refuses keys already in use. Modifiers: Super (Meta/Win), Ctrl,
+    Alt, Shift. dry_run=True by default; snapshotted, undo_last restores."""
+    return gnome_shortcuts.set_shortcut(component, action, keys, dry_run)
 
 
 def main():

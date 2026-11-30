@@ -13,6 +13,7 @@ from dbus_next import Message, MessageType, Variant
 from dbus_next.aio import MessageBus
 
 from .. import policy
+from ..desktop import DESKTOP, GNOME, KDE
 
 SVC = "org.freedesktop.Notifications"
 PATH = "/org/freedesktop/Notifications"
@@ -59,14 +60,23 @@ async def notification_status() -> dict:
     try:
         name, vendor, version, spec = await _call(bus, "GetServerInformation")
         (caps,) = await _call(bus, "GetCapabilities")
-        try:  # KDE exposes Do Not Disturb as the Inhibited property
-            (inh,) = await _call(bus, "Get", "ss", [SVC, "Inhibited"],
-                                 interface="org.freedesktop.DBus.Properties")
-            inhibited = bool(inh.value)
-        except RuntimeError:
-            inhibited = None
-        from .settings import get_setting  # KDE's scheduled DND end time, if any
-        until = get_setting("plasmanotifyrc", "DoNotDisturb", "Until") or None
+        until = None
+        if DESKTOP == GNOME:  # GNOME's Do Not Disturb = banners off
+            from ..gnome import gsettings as gs
+            try:
+                inhibited = gs.get("org.gnome.desktop.notifications", "show-banners") == "false"
+            except gs.GSettingsError:
+                inhibited = None
+        else:
+            try:  # KDE exposes Do Not Disturb as the Inhibited property
+                (inh,) = await _call(bus, "Get", "ss", [SVC, "Inhibited"],
+                                     interface="org.freedesktop.DBus.Properties")
+                inhibited = bool(inh.value)
+            except RuntimeError:
+                inhibited = None
+            if DESKTOP == KDE:
+                from .settings import get_setting  # KDE's scheduled DND end time, if any
+                until = get_setting("plasmanotifyrc", "DoNotDisturb", "Until") or None
         return {"server": name, "vendor": vendor, "version": version, "spec": spec,
                 "capabilities": caps, "do_not_disturb": inhibited, "dnd_until": until,
                 "note": "with do_not_disturb on, only urgency='critical' pops up"}
@@ -79,6 +89,8 @@ def parse_notify(msg: Message) -> dict | None:
     if msg.message_type != MessageType.METHOD_CALL or msg.member != "Notify" \
             or msg.interface != SVC or len(msg.body) < 8:
         return None
+    if msg.destination != SVC:
+        return None  # GNOME Shell forwards each Notify internally to a unique name: skip that copy
     app, _rid, _icon, summary, body, _actions, hints, _timeout = msg.body[:8]
     u = hints.get("urgency")
     return {"app": app, "summary": summary, "body": body,

@@ -67,7 +67,19 @@ ActiveProfile via Properties.Set (polkit allows active session). logind PrepareF
 `device_type` (not `type`: clashes with Hub.emit's arg). This machine is a desktop: only the G502 mouse battery
 (UPower calls it a keyboard). Verified live 2026-11-29: power_status, profile switch + profile_changed events.
 AC/lid/level/sleep events are unit-tested only (no laptop; don't suspend the user's machine).  Released 0.6.0.
-LATER: GNOME backend.
+GNOME backend phase 1 (desktop.py, gnome/*.py; server `tool(*desktops, name=)` registers per desktop: KDE 37
+tools, GNOME 20, other 12; PLASMA_MCP_DESKTOP overrides detection; tests/conftest.py pins 'kde'). gsettings
+snapshots store no files, only reapply cmds: `gsettings reset` if dconf had no value (path from installed
+gschema XML), else `gsettings set` old value. GNOME shortcuts = keybinding schemas (wm/shell/mutter/media-keys,
+'as' or 's'), shown as 'Super+Shift+Left'. Events on GNOME: dconf Writer Notify -> config_changed{source,keys};
+org.gnome.ScreenSaver ActiveChanged. LESSON: gnome-shell forwards each Notify to a unique name -> parse_notify
+only counts calls addressed to org.freedesktop.Notifications.
+GNOME TEST VM: ~/VMs/plasma-mcp-gnome (run.sh headless, ssh.sh) = qcow2 overlay on keyforge-gnome's disk
+(Fedora 44, GNOME 50; never run both VMs at once). In ssh: export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+XDG_CURRENT_DESKTOP=GNOME; venv ~/pmcp; GNOME session id via `loginctl` (seat0) for lock tests; poweroff
+needs sudo (pw keyforge) and the qemu process may need SIGTERM after the guest halts.
+Verified live 2026-11-29 in the VM: reads, set/undo (dconf identical after), conflicts, DND, events, MCP stdio.
+NEXT (phase 2): GNOME Shell extension exposing windows + clipboard over D-Bus.
 
 ## Run
     uv sync --extra dev && uv run pytest
