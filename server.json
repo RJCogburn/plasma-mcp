@@ -1,0 +1,19 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.RJCogburn/plasma-mcp",
+  "title": "KDE Plasma",
+  "description": "Safely control KDE Plasma 6 desktops from MCP agents",
+  "repository": {
+    "url": "https://github.com/RJCogburn/plasma-mcp",
+    "source": "github"
+  },
+  "version": "0.1.1",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "plasma-mcp",
+      "version": "0.1.1",
+      "transport": { "type": "stdio" }
+    }
+  ]
+}

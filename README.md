@@ -1,5 +1,7 @@
 # plasma-mcp
 
+<!-- mcp-name: io.github.RJCogburn/plasma-mcp -->
+
 An [MCP](https://modelcontextprotocol.io) server that lets AI agents (Claude Code, Codex,
 Cursor and other MCP clients) see and control a **KDE Plasma 6** desktop. It works through
 KDE's own interfaces (D-Bus, KWin scripting and KConfig) instead of screenshots and

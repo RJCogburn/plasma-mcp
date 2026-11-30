@@ -33,7 +33,8 @@ Inhibited property + plasmanotifyrc [DoNotDisturb] Until), watch_notifications (
 Notify calls; handler must return True so the monitor connection never replies). watch needs the
 'private' tier (off by default). Verified live 2026-11-23.
 v1 feature set DONE. RELEASED v0.1.0 on PyPI + GitHub 2026-11-29. Release = bump version in pyproject.toml AND
-__init__.py, push tag vX.Y.Z; .github/workflows/release.yml publishes via PyPI trusted publishing (env `pypi`).
+__init__.py, push tag vX.Y.Z; .github/workflows/release.yml publishes via PyPI trusted publishing (env `pypi`),
+then to the MCP registry as io.github.RJCogburn/plasma-mcp (OIDC; README must keep the mcp-name comment).
 Next candidates: event streaming.
 LATER: panels/widgets (plasmashell evaluateScript, `dangerous` tier), clipboard (klipper),
 shortcuts (kglobalaccel), event streaming, GNOME backend.

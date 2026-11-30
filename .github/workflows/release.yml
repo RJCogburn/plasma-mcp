@@ -17,11 +17,18 @@ jobs:
       - run: uv build
       - name: Classifiers are valid on PyPI
         run: uvx --with trove-classifiers python -c "import tomllib, trove_classifiers as t; bad = [c for c in tomllib.load(open('pyproject.toml', 'rb'))['project']['classifiers'] if c not in t.classifiers]; assert not bad, bad"
-      - name: Tag matches package version
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Versions agree (pyproject, __init__, server.json, tag)
         run: |
-          v=$(uv run python -c "import plasma_mcp; print(plasma_mcp.__version__)")
-          test "v$v" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != v$v"; exit 1; }
+          uv run python - <<'EOF'
+          import json, os, tomllib, plasma_mcp
+          s = json.load(open("server.json"))
+          vs = {"pyproject": tomllib.load(open("pyproject.toml", "rb"))["project"]["version"],
+                "__init__": plasma_mcp.__version__, "server.json": s["version"],
+                "server.json package": s["packages"][0]["version"]}
+          if os.environ["GITHUB_REF"].startswith("refs/tags/v"):
+              vs["tag"] = os.environ["GITHUB_REF_NAME"][1:]
+          assert len(set(vs.values())) == 1, vs
+          EOF
       - uses: actions/upload-artifact@v7
         with:
           name: dist
@@ -47,3 +54,34 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+
+  mcp-registry:
+    needs: publish   # the registry checks the mcp-name marker in the PyPI description
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # GitHub OIDC login to the MCP registry
+      contents: read
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.21
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+      - run: ./mcp-publisher login github-oidc
+      - name: Publish to MCP registry (retry while PyPI propagates)
+        run: |
+          for i in 1 2 3 4 5; do ./mcp-publisher publish && exit 0; sleep 30; done
+          exit 1
