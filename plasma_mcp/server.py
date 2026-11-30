@@ -9,7 +9,8 @@ from contextlib import asynccontextmanager
 from mcp.server.mcpserver import MCPServer
 
 from . import __version__, events, policy
-from .tools import clipboard, media, notifications, panels, settings, shortcuts, theme, windows
+from .tools import (clipboard, media, notifications, panels, power, settings, shortcuts, theme,
+                    windows)
 
 
 @asynccontextmanager
@@ -135,6 +136,21 @@ async def watch_notifications(seconds: float = 10.0, max_count: int = 20,
     """Collect notifications sent by ANY app for up to `seconds` (max 120). Reads private
     content (chat messages etc.), so it needs the 'private' tier in ~/.config/plasma-mcp.toml."""
     return await notifications.watch_notifications(seconds, max_count, app_filter)
+
+
+@mcp.tool()
+async def power_status() -> dict:
+    """AC vs battery, the lid, laptop batteries and wireless peripherals (mouse, keyboard,
+    headset: percentage, state, warning, minutes to empty/full) and the power profile."""
+    return await power.power_status()
+
+
+@mcp.tool()
+async def set_power_profile(profile: str, dry_run: bool = True) -> str:
+    """Switch the power profile (usually power-saver / balanced / performance; see
+    power_status). dry_run=True by default. Not a config file, so not in undo_last: the
+    response names the previous profile to set back."""
+    return await power.set_power_profile(profile, dry_run)
 
 
 @mcp.tool()
@@ -269,7 +285,10 @@ async def subscribe_events(kinds: list[str]) -> dict:
     player_opened / player_closed), config (config_changed: KConfig file + group/key names,
     e.g. the user changed a setting or theme), screen (screen_locked / screen_unlocked),
     notifications (other apps' notifications; needs the 'private' tier), clipboard
-    (clipboard_changed with the new text; needs the 'private' tier).
+    (clipboard_changed with the new text; needs the 'private' tier), power (on_battery /
+    on_ac, battery_level every 5%, battery_state, battery_warning, device_added / removed
+    incl. wireless mice and headsets, profile_changed, lid_closed / opened, suspending /
+    resumed, shutting_down).
     Returns the current `cursor`: pass it to poll_events to get only events after now."""
     return await events.HUB.subscribe(kinds)
 

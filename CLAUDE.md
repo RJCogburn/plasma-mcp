@@ -61,7 +61,13 @@ takes a(ai) = [[[code]], ...] (struct holding an int array). qtkeys.py is GENERA
 `/usr/bin/python3 scripts/gen_qtkeys.py` (system python has PyQt6; the venv shadows python3). Undo = reapply cmd
 re-sets old keys over D-Bus, then file copy. list/set/undo/invoke verified live 2026-11-29 (unbound kwin
 'Decrease Opacity' + Meta+Ctrl+Alt+Shift+F12; launcher open/close confirmed via KWin window diff). Released 0.5.0.
-LATER: power/battery events (UPower, system bus), GNOME backend.
+Power (tools/power.py; events kind `power`, read tier): SYSTEM bus (Hub.sysbus + _on_system). UPower EnumerateDevices
+(skip line power Type=1), DisplayDevice not tracked; battery_level only on 5% bucket changes. power-profiles-daemon
+ActiveProfile via Properties.Set (polkit allows active session). logind PrepareForSleep/Shutdown. device_info uses
+`device_type` (not `type`: clashes with Hub.emit's arg). This machine is a desktop: only the G502 mouse battery
+(UPower calls it a keyboard). Verified live 2026-11-29: power_status, profile switch + profile_changed events.
+AC/lid/level/sleep events are unit-tested only (no laptop; don't suspend the user's machine).
+LATER: GNOME backend.
 
 ## Run
     uv sync --extra dev && uv run pytest

@@ -22,11 +22,21 @@ from dbus_next.aio import MessageBus
 from dbus_next.service import ServiceInterface, method
 
 from . import kwin, policy
-from .tools import clipboard, notifications
+from .tools import clipboard, notifications, power
 
 # kind -> permission tier needed to subscribe to / read it
 KINDS = {"windows": "read", "desktops": "read", "media": "read", "config": "read",
-         "screen": "read", "notifications": "private", "clipboard": "private"}
+         "screen": "read", "notifications": "private", "clipboard": "private", "power": "read"}
+BATTERY_STEP = 5  # report battery_level each time the percentage crosses a multiple of this
+
+SYSTEM_MATCHES = [  # power kind, on the system bus
+    f"type='signal',sender='{power.UPOWER}',interface='{power.PROPS}',member='PropertiesChanged'",
+    f"type='signal',sender='{power.UPOWER}',interface='{power.UPOWER}'",
+    f"type='signal',sender='{power.PROFILES}',path='{power.PROFILES_PATH}',"
+    f"interface='{power.PROPS}',member='PropertiesChanged'",
+    "type='signal',sender='org.freedesktop.login1',path='/org/freedesktop/login1',"
+    "interface='org.freedesktop.login1.Manager'",
+]
 CLIP_CHARS = 2_000
 MAX_WAIT = 120.0
 BUFFER = 1000
@@ -104,6 +114,9 @@ class Hub:
         self._script_file: str | None = None
         self._clip: str | None = None          # last clipboard text seen
         self._tasks: set[asyncio.Task] = set()
+        self.sysbus: MessageBus | None = None   # system bus, for the power kind
+        self._power: dict = {}                 # on_battery, lid_closed, profile
+        self._batteries: dict[str, dict] = {}  # UPower device path -> raw device properties
 
     # -- buffer ---------------------------------------------------------------------------
     def emit(self, kind: str, type: str, **data) -> None:
@@ -272,6 +285,91 @@ class Hub:
             self._clip = text
             self.emit("clipboard", "clipboard_changed", **clipboard.clip(text, CLIP_CHARS))
 
+    async def _start_power(self):
+        self.sysbus = await power.system_bus()
+        self.sysbus.add_message_handler(self._on_system)
+        for rule in SYSTEM_MATCHES:
+            await power.call(self.sysbus, "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                             "org.freedesktop.DBus", "AddMatch", "s", [rule])
+        up = await power.get_all(self.sysbus, power.UPOWER, power.UPOWER_PATH, power.UPOWER)
+        self._power = {"on_battery": up.get("OnBattery"), "lid_closed": up.get("LidIsClosed")}
+        try:
+            prof = await power.get_all(self.sysbus, power.PROFILES, power.PROFILES_PATH, power.PROFILES)
+            self._power["profile"] = prof.get("ActiveProfile")
+        except RuntimeError:
+            pass
+        self._batteries = await power.devices(self.sysbus)
+
+    async def _stop_power(self):
+        if self.sysbus is not None:
+            self.sysbus.disconnect()  # its matches go with it
+            self.sysbus = None
+        self._power, self._batteries = {}, {}
+
+    def _spawn(self, coro):
+        t = asyncio.get_running_loop().create_task(coro)
+        self._tasks.add(t)
+        t.add_done_callback(self._tasks.discard)
+
+    def _on_system(self, msg: Message):
+        if msg.message_type != MessageType.SIGNAL or "power" not in self.active:
+            return None
+        m = msg.member
+        if m == "PropertiesChanged":
+            iface, changed = msg.body[0], {k: v.value for k, v in msg.body[1].items()}
+            if iface == power.UPOWER:
+                self._power_flag("on_battery", changed.get("OnBattery"), "on_battery", "on_ac")
+                self._power_flag("lid_closed", changed.get("LidIsClosed"), "lid_closed", "lid_opened")
+            elif iface == power.PROFILES and "ActiveProfile" in changed:
+                new, old = changed["ActiveProfile"], self._power.get("profile")
+                if new != old:
+                    self._power["profile"] = new
+                    self.emit("power", "profile_changed", profile=new, previous=old)
+            elif iface == power.DEVICE_IFACE and msg.path in self._batteries:
+                self._on_battery(msg.path, changed)
+        elif m == "DeviceAdded":
+            self._spawn(self._device_added(msg.body[0]))
+        elif m == "DeviceRemoved":
+            raw = self._batteries.pop(msg.body[0], None)
+            if raw is not None:
+                d = power.device_info(msg.body[0], raw)
+                self.emit("power", "device_removed", device=d["device"], model=d["model"])
+        elif m == "PrepareForSleep":
+            self.emit("power", "suspending" if msg.body[0] else "resumed")
+        elif m == "PrepareForShutdown" and msg.body[0]:
+            self.emit("power", "shutting_down")
+        return None
+
+    def _power_flag(self, key: str, value, on: str, off: str):
+        if value is not None and value != self._power.get(key):
+            self._power[key] = value
+            self.emit("power", on if value else off)
+
+    def _on_battery(self, path: str, changed: dict):
+        raw = self._batteries[path]
+        prev = power.device_info(path, raw)
+        raw.update(changed)
+        now = power.device_info(path, raw)
+        who = {"device": now["device"], "model": now["model"]}
+        if now["state"] != prev["state"]:
+            self.emit("power", "battery_state", **who, state=now["state"], percentage=now["percentage"])
+        if now["warning"] != prev["warning"]:
+            self.emit("power", "battery_warning", **who, warning=now["warning"],
+                      percentage=now["percentage"])
+        if now["percentage"] // BATTERY_STEP != prev["percentage"] // BATTERY_STEP:
+            self.emit("power", "battery_level", **who, percentage=now["percentage"],
+                      state=now["state"])
+
+    async def _device_added(self, path: str):
+        try:
+            p = await power.get_all(self.sysbus, power.UPOWER, path, power.DEVICE_IFACE)
+        except Exception:
+            return
+        if p.get("Type") == 1 or "power" not in self.active:
+            return  # line power is reported as on_battery / on_ac
+        self._batteries[path] = p
+        self.emit("power", "device_added", **power.device_info(path, p))
+
     async def _start_notifications(self):
         self.monitor = await MessageBus().connect()
 
@@ -306,9 +404,7 @@ class Hub:
                 and msg.path == MPRIS_PATH and "media" in a:
             self._on_media(msg.sender, msg.body[1])
         elif i == clipboard.IFACE and m == "clipboardHistoryUpdated" and "clipboard" in a:
-            t = asyncio.get_running_loop().create_task(self._read_clipboard())
-            self._tasks.add(t)
-            t.add_done_callback(self._tasks.discard)
+            self._spawn(self._read_clipboard())
         elif i == "org.freedesktop.DBus" and m == "NameOwnerChanged" and "media" in a \
                 and msg.body[0].startswith(MPRIS):
             name, old, new = msg.body

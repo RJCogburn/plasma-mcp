@@ -127,6 +127,13 @@ The tier column refers to the permission tiers described [below](#permissions).
 | `media_status` | read | MPRIS players with playback status and the current track. |
 | `media_play_pause` | write | Toggle play/pause on a player. |
 
+### Power
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `power_status` | read | AC or battery, the lid, laptop batteries, wireless peripherals (mouse, keyboard, headset) and the power profile. |
+| `set_power_profile` | write | Switch between `power-saver`, `balanced` and `performance`. **Dry run by default.** The response names the previous profile (it isn't a config file, so `undo_last` doesn't cover it). |
+
 ### Global shortcuts
 
 | Tool | Tier | What it does |
@@ -184,6 +191,7 @@ panels disappear for a second or two). They are still snapshotted and undoable.
 | `screen` | `screen_locked`, `screen_unlocked` |
 | `notifications` | `notification` from any app (app, summary, body, urgency). Needs the `private` tier. |
 | `clipboard` | `clipboard_changed` with the new text (first 2000 characters). Needs the `private` tier. |
+| `power` | `on_battery`, `on_ac`, `battery_level` (every 5%), `battery_state`, `battery_warning`, `device_added`, `device_removed`, `profile_changed`, `lid_closed`, `lid_opened`, `suspending`, `resumed`, `shutting_down` |
 
 An agent subscribes once and then polls in a loop, for example: "subscribe to windows and
 media, then tell me when a new window opens". Events are kept until they're read, so
@@ -239,6 +247,9 @@ Two KDE details matter here:
 - **Notifications**: `org.freedesktop.Notifications`. Watching uses a D-Bus monitor
   connection (`BecomeMonitor`) that only matches `Notify` calls.
 - **Media**: MPRIS over the session bus.
+- **Power**: on the system bus. UPower for AC, lid and batteries (including wireless
+  peripherals), power-profiles-daemon for the profile, and logind's `PrepareForSleep` /
+  `PrepareForShutdown` for suspend, resume and shutdown events.
 - **Global shortcuts**: kglobalaccel (`org.kde.kglobalaccel`). Keys travel as Qt key
   codes; `plasma_mcp/qtkeys.py` maps them to names and is generated from Qt itself
   (`scripts/gen_qtkeys.py`). kglobalaccel keeps shortcuts in memory, so undo sets the old
