@@ -50,7 +50,12 @@ also capture live panel settings; undo = stop plasmashell, copy files, start, pa
 Removing a panel leaves [PlasmaViews][Panel N] in plasmashellrc (normal Plasma behaviour).
 Live panel tests: throwaway panel only, back up appletsrc+plasmashellrc first, delete your test snapshots after.
 Released 0.3.0 (panels) 2026-11-29. Next candidates: maybe MCP push (resource subscriptions) once clients use it; move_widget via restart.
-LATER: clipboard (klipper),
+Clipboard (tools/clipboard.py): Klipper D-Bus. get_clipboard/clipboard_history = private tier, set_clipboard =
+write + dry_run (no snapshot; old contents stay in Klipper history; Klipper can't delete one history item).
+Events kind `clipboard` (private): clipboardHistoryUpdated has no payload -> read text, emit only on change.
+Live clipboard tests: never print content; don't overwrite a rich (text/html, image) clipboard without asking
+(check `wl-paste --list-types`); restore the original text after.
+LATER:
 shortcuts (kglobalaccel), power/battery events (UPower, system bus), GNOME backend.
 
 ## Run

@@ -22,11 +22,12 @@ from dbus_next.aio import MessageBus
 from dbus_next.service import ServiceInterface, method
 
 from . import kwin, policy
-from .tools import notifications
+from .tools import clipboard, notifications
 
 # kind -> permission tier needed to subscribe to / read it
 KINDS = {"windows": "read", "desktops": "read", "media": "read", "config": "read",
-         "screen": "read", "notifications": "private"}
+         "screen": "read", "notifications": "private", "clipboard": "private"}
+CLIP_CHARS = 2_000
 MAX_WAIT = 120.0
 BUFFER = 1000
 MPRIS = "org.mpris.MediaPlayer2."
@@ -45,6 +46,8 @@ MATCHES = {
               f"path='{MPRIS_PATH}',arg0='org.mpris.MediaPlayer2.Player'",
               "type='signal',sender='org.freedesktop.DBus',interface='org.freedesktop.DBus',"
               "member='NameOwnerChanged',arg0namespace='org.mpris.MediaPlayer2'"],
+    "clipboard": [f"type='signal',sender='{clipboard.SVC}',path='{clipboard.PATH}',"
+                  f"interface='{clipboard.IFACE}',member='clipboardHistoryUpdated'"],
 }
 
 WINDOWS_JS = kwin.WININFO_JS + """
@@ -99,6 +102,8 @@ class Hub:
         self._desktops: dict[str, str] = {}    # desktop id -> name
         self._locked: bool | None = None
         self._script_file: str | None = None
+        self._clip: str | None = None          # last clipboard text seen
+        self._tasks: set[asyncio.Task] = set()
 
     # -- buffer ---------------------------------------------------------------------------
     def emit(self, kind: str, type: str, **data) -> None:
@@ -247,6 +252,26 @@ class Hub:
                 os.unlink(self._script_file)
                 self._script_file = None
 
+    async def _start_clipboard(self):
+        try:
+            (self._clip,) = await clipboard.call(self.bus, "getClipboardContents")
+        except RuntimeError:
+            self._clip = None
+
+    async def _stop_clipboard(self):
+        self._clip = None
+
+    async def _read_clipboard(self):
+        """clipboardHistoryUpdated carries no data and also fires for history-only changes
+        (e.g. reordering), so read the current text and report only real changes."""
+        try:
+            (text,) = await clipboard.call(self.bus, "getClipboardContents")
+        except Exception:
+            return
+        if "clipboard" in self.active and text != self._clip:
+            self._clip = text
+            self.emit("clipboard", "clipboard_changed", **clipboard.clip(text, CLIP_CHARS))
+
     async def _start_notifications(self):
         self.monitor = await MessageBus().connect()
 
@@ -280,6 +305,10 @@ class Hub:
         elif i == "org.freedesktop.DBus.Properties" and m == "PropertiesChanged" \
                 and msg.path == MPRIS_PATH and "media" in a:
             self._on_media(msg.sender, msg.body[1])
+        elif i == clipboard.IFACE and m == "clipboardHistoryUpdated" and "clipboard" in a:
+            t = asyncio.get_running_loop().create_task(self._read_clipboard())
+            self._tasks.add(t)
+            t.add_done_callback(self._tasks.discard)
         elif i == "org.freedesktop.DBus" and m == "NameOwnerChanged" and "media" in a \
                 and msg.body[0].startswith(MPRIS):
             name, old, new = msg.body

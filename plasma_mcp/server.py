@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from mcp.server.mcpserver import MCPServer
 
 from . import __version__, events, policy
-from .tools import media, notifications, panels, settings, theme, windows
+from .tools import clipboard, media, notifications, panels, settings, theme, windows
 
 
 @asynccontextmanager
@@ -138,6 +138,27 @@ async def watch_notifications(seconds: float = 10.0, max_count: int = 20,
 
 
 @mcp.tool()
+async def get_clipboard(max_chars: int = 10_000) -> dict:
+    """The current clipboard text (text, length, truncated). Clipboards often hold
+    passwords and private messages, so this needs the 'private' tier."""
+    return await clipboard.get_clipboard(max_chars)
+
+
+@mcp.tool()
+async def clipboard_history(max_items: int = 10, max_chars: int = 2_000) -> list[dict]:
+    """Recent clipboard entries, newest first (index 0 is the current clipboard). Needs
+    the 'private' tier."""
+    return await clipboard.clipboard_history(max_items, max_chars)
+
+
+@mcp.tool()
+async def set_clipboard(text: str, dry_run: bool = True) -> str:
+    """Put text on the clipboard so the user can paste it. dry_run=True by default. The
+    previous contents stay in clipboard history (not in undo_last)."""
+    return await clipboard.set_clipboard(text, dry_run)
+
+
+@mcp.tool()
 async def list_panels() -> dict:
     """Panels (id, screen, location, height, alignment, hiding, length_mode, floating and
     their widgets in on-screen order) and desktops (wallpaper plugin, desktop widgets).
@@ -219,7 +240,8 @@ async def subscribe_events(kinds: list[str]) -> dict:
     (desktop_switched / added / removed / renamed), media (playback / track /
     player_opened / player_closed), config (config_changed: KConfig file + group/key names,
     e.g. the user changed a setting or theme), screen (screen_locked / screen_unlocked),
-    notifications (other apps' notifications; needs the 'private' tier).
+    notifications (other apps' notifications; needs the 'private' tier), clipboard
+    (clipboard_changed with the new text; needs the 'private' tier).
     Returns the current `cursor`: pass it to poll_events to get only events after now."""
     return await events.HUB.subscribe(kinds)
 

@@ -127,6 +127,17 @@ The tier column refers to the permission tiers described [below](#permissions).
 | `media_status` | read | MPRIS players with playback status and the current track. |
 | `media_play_pause` | write | Toggle play/pause on a player. |
 
+### Clipboard
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `get_clipboard` | **private** | The current clipboard text. |
+| `clipboard_history` | **private** | Recent clipboard entries, newest first. |
+| `set_clipboard` | write | Put text on the clipboard. **Dry run by default.** The previous contents stay in clipboard history. |
+
+Clipboards often hold passwords and private messages, so reading needs the `private` tier.
+Password managers mark secrets so Klipper never records them; plasma-mcp never sees those.
+
 ### Panels and widgets
 
 | Tool | Tier | What it does |
@@ -159,7 +170,8 @@ panels disappear for a second or two). They are still snapshotted and undoable.
 | `media` | `playback` (Playing / Paused / Stopped), `track`, `player_opened`, `player_closed` |
 | `config` | `config_changed`: which KConfig file, groups and keys changed (names only, no values) |
 | `screen` | `screen_locked`, `screen_unlocked` |
-| `notifications` | `notification` from any app (app, summary, body, urgency) |
+| `notifications` | `notification` from any app (app, summary, body, urgency). Needs the `private` tier. |
+| `clipboard` | `clipboard_changed` with the new text (first 2000 characters). Needs the `private` tier. |
 
 An agent subscribes once and then polls in a loop, for example: "subscribe to windows and
 media, then tell me when a new window opens". Events are kept until they're read, so
@@ -176,7 +188,7 @@ Tools are grouped into tiers. You choose which tiers are enabled in
 read = true        # default: on
 write = true       # default: on  (every write is previewable and undoable)
 dangerous = false  # default: off (panel and widget changes; undo restarts plasmashell)
-private = false    # default: off (reading other apps' notifications, e.g. chat messages)
+private = false    # default: off (reading other apps' notifications and the clipboard)
 ```
 
 When a tool's tier is off, the call fails with an error that names the tier and this file.
@@ -215,6 +227,8 @@ Two KDE details matter here:
 - **Notifications**: `org.freedesktop.Notifications`. Watching uses a D-Bus monitor
   connection (`BecomeMonitor`) that only matches `Notify` calls.
 - **Media**: MPRIS over the session bus.
+- **Clipboard**: Klipper (`org.kde.klipper`, part of plasmashell). Clipboard events listen
+  for `clipboardHistoryUpdated` and report only when the text actually changed.
 - **Panels and widgets**: plasmashell's desktop scripting API
   (`org.kde.PlasmaShell.evaluateScript`). Tool arguments are passed to the script as a JSON
   value, never spliced into its code. See `plasma_mcp/shell.py`.
@@ -240,6 +254,9 @@ Two KDE details matter here:
   instead (the widget's settings are lost).
 - **`get_widget_config` shows only options that have been set.** Defaults aren't stored, so
   a fresh widget's group can look empty.
+- **Clipboard is text only.** Images and rich formatting aren't read, and `set_clipboard`
+  puts plain text. Clearing the clipboard or its history isn't supported (it can't be
+  undone).
 - **Events are polled, not pushed.** Agents call `poll_events` (with `wait_seconds` to
   block until something happens); MCP clients don't yet act on server-pushed events.
   KWin reports `window_focused` for a new window just before `window_opened`.
