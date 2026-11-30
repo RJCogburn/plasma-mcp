@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from mcp.server.mcpserver import MCPServer
 
 from . import __version__, events, policy
-from .tools import clipboard, media, notifications, panels, settings, theme, windows
+from .tools import clipboard, media, notifications, panels, settings, shortcuts, theme, windows
 
 
 @asynccontextmanager
@@ -135,6 +135,34 @@ async def watch_notifications(seconds: float = 10.0, max_count: int = 20,
     """Collect notifications sent by ANY app for up to `seconds` (max 120). Reads private
     content (chat messages etc.), so it needs the 'private' tier in ~/.config/plasma-mcp.toml."""
     return await notifications.watch_notifications(seconds, max_count, app_filter)
+
+
+@mcp.tool()
+async def list_shortcuts(search: str | None = None, key: str | None = None,
+                         component: str | None = None, assigned_only: bool = False,
+                         max_results: int = 200) -> dict:
+    """Global shortcuts: component, action ids, friendly names, current and default keys
+    (e.g. 'Meta+E'). `search` matches any field, `key` finds what uses a key combination,
+    `component` filters by id or name (e.g. 'kwin'), `assigned_only` hides unbound actions."""
+    return await shortcuts.list_shortcuts(search, key, component, assigned_only, max_results)
+
+
+@mcp.tool()
+async def set_shortcut(component: str, action: str, keys: list[str],
+                       dry_run: bool = True) -> dict:
+    """Set an action's global shortcut keys, e.g. keys=['Meta+Shift+T']; keys=[] removes
+    them. Ids come from list_shortcuts. Refuses keys another action already uses (free
+    those first). Modifiers: Meta (Super/Win), Ctrl, Alt, Shift. dry_run=True by default;
+    snapshotted, undo_last restores the previous keys."""
+    return await shortcuts.set_shortcut(component, action, keys, dry_run)
+
+
+@mcp.tool()
+async def invoke_shortcut(component: str, action: str, dry_run: bool = True) -> str:
+    """Trigger a global shortcut's action directly (no key press is simulated). Some
+    actions log out, shut down or close windows without asking, so this needs the
+    'dangerous' tier; dry_run=True by default."""
+    return await shortcuts.invoke_shortcut(component, action, dry_run)
 
 
 @mcp.tool()

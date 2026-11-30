@@ -127,6 +127,18 @@ The tier column refers to the permission tiers described [below](#permissions).
 | `media_status` | read | MPRIS players with playback status and the current track. |
 | `media_play_pause` | write | Toggle play/pause on a player. |
 
+### Global shortcuts
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `list_shortcuts` | read | Every global shortcut with current and default keys. Search by text, by key (`key="Meta+E"` answers "what uses Meta+E?") or by component. |
+| `set_shortcut` | write | Set or remove (`keys=[]`) an action's keys. Refuses keys another action already uses. **Dry run by default.** |
+| `invoke_shortcut` | **dangerous** | Trigger an action directly, without simulating a key press. **Dry run by default.** |
+
+Keys use the names System Settings shows, such as `Meta+Ctrl+A`, `Meta+Shift+Left` or
+`Volume Up`. `Super` and `Win` are accepted for `Meta`. `invoke_shortcut` is in the
+`dangerous` tier because some actions log out, shut down or close windows without asking.
+
 ### Clipboard
 
 | Tool | Tier | What it does |
@@ -227,6 +239,10 @@ Two KDE details matter here:
 - **Notifications**: `org.freedesktop.Notifications`. Watching uses a D-Bus monitor
   connection (`BecomeMonitor`) that only matches `Notify` calls.
 - **Media**: MPRIS over the session bus.
+- **Global shortcuts**: kglobalaccel (`org.kde.kglobalaccel`). Keys travel as Qt key
+  codes; `plasma_mcp/qtkeys.py` maps them to names and is generated from Qt itself
+  (`scripts/gen_qtkeys.py`). kglobalaccel keeps shortcuts in memory, so undo sets the old
+  keys back over D-Bus before restoring `kglobalshortcutsrc`.
 - **Clipboard**: Klipper (`org.kde.klipper`, part of plasmashell). Clipboard events listen
   for `clipboardHistoryUpdated` and report only when the text actually changed.
 - **Panels and widgets**: plasmashell's desktop scripting API
@@ -254,6 +270,9 @@ Two KDE details matter here:
   instead (the widget's settings are lost).
 - **`get_widget_config` shows only options that have been set.** Defaults aren't stored, so
   a fresh widget's group can look empty.
+- **Shortcuts are single key combinations.** KDE allows multi-chord sequences (e.g.
+  `Ctrl+X, Ctrl+S`); `set_shortcut` sets one combination per key and `list_shortcuts`
+  shows the first chord.
 - **Clipboard is text only.** Images and rich formatting aren't read, and `set_clipboard`
   puts plain text. Clearing the clipboard or its history isn't supported (it can't be
   undone).

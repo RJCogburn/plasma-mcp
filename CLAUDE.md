@@ -55,7 +55,13 @@ write + dry_run (no snapshot; old contents stay in Klipper history; Klipper can'
 Events kind `clipboard` (private): clipboardHistoryUpdated has no payload -> read text, emit only on change.
 Live clipboard tests: never print content; don't overwrite a rich (text/html, image) clipboard without asking
 (check `wl-paste --list-types`); restore the original text after. Write + events verified live 2026-11-29. Released 0.4.0.
-LATER: shortcuts (kglobalaccel), power/battery events (UPower, system bus), GNOME backend.
+Shortcuts (tools/shortcuts.py, qtkeys.py, shortcut_restore.py): kglobalaccel D-Bus. allShortcutInfos tuple order is
+(action, actionName, component, componentName, context, contextName, keys ai, defaults ai). setForeignShortcutKeys
+takes a(ai) = [[[code]], ...] (struct holding an int array). qtkeys.py is GENERATED from Qt via
+`/usr/bin/python3 scripts/gen_qtkeys.py` (system python has PyQt6; the venv shadows python3). Undo = reapply cmd
+re-sets old keys over D-Bus, then file copy. list/set/undo/invoke verified live 2026-11-29 (unbound kwin
+'Decrease Opacity' + Meta+Ctrl+Alt+Shift+F12; launcher open/close confirmed via KWin window diff).
+LATER: power/battery events (UPower, system bus), GNOME backend.
 
 ## Run
     uv sync --extra dev && uv run pytest
