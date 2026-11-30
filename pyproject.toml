@@ -1,6 +1,6 @@
 [project]
 name = "plasma-mcp"
-version = "0.2.0"
+version = "0.3.0"
 description = "Safely control KDE Plasma 6 desktops from MCP agents"
 readme = "README.md"
 license = "MIT"

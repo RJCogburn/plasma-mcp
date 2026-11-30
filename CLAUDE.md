@@ -49,7 +49,7 @@ panel isn't laid out (all widgets at 0) -> retry. plasmashellrc panel settings f
 also capture live panel settings; undo = stop plasmashell, copy files, start, panel_restore re-applies.
 Removing a panel leaves [PlasmaViews][Panel N] in plasmashellrc (normal Plasma behaviour).
 Live panel tests: throwaway panel only, back up appletsrc+plasmashellrc first, delete your test snapshots after.
-Next candidates: maybe MCP push (resource subscriptions) once clients use it; move_widget via restart.
+Released 0.3.0 (panels) 2026-11-29. Next candidates: maybe MCP push (resource subscriptions) once clients use it; move_widget via restart.
 LATER: clipboard (klipper),
 shortcuts (kglobalaccel), power/battery events (UPower, system bus), GNOME backend.
 
