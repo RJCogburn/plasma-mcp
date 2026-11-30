@@ -88,6 +88,11 @@ refuses GetClipboard unless [tiers] private = true. LESSONS: GNOME 49+ maximize(
 warns, doesn't throw) -> pick by Meta.Window.prototype.is_maximized; window-created fires before title/class ->
 report on 'shown'; dynamic workspaces renumber when one empties (desktop_switched to the new index is expected).
 Verified live 2026-11-30 in the VM (GNOME 50): list/focus/move/tile/maximize, events, clipboard, private refusal.
+extensions.gnome.org (EGO) review rules the extension follows: nothing GObject at module scope; disable() undoes
+everything (cancellable too); no sync file I/O (policy file read async per clipboard event/read); failing methods
+use the *Async form + return_dbus_error (throwing logs a stack trace = log spam); description must declare
+clipboard access. Upload = web form only (gnome-extensions has no upload cmd), zip = metadata.json + extension.js
+(`gnome-extensions pack` in the VM). Re-test after changes: pack, `gnome-extensions install --force`, restart gdm.
 
 ## Run
     uv sync --extra dev && uv run pytest

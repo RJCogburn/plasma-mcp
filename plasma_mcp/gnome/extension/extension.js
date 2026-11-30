@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // plasma-mcp bridge: exposes windows, workspaces and the clipboard to the plasma-mcp
 // server over D-Bus (org.plasmamcp.Shell on the session bus). GNOME Shell 45+.
 //
@@ -92,19 +93,61 @@ function findWindow(id) {
     return w;
 }
 
-function privateTierEnabled() {
-    // Mirrors plasma-mcp's policy file: [tiers] private = true
-    const path = GLib.build_filenamev([GLib.get_user_config_dir(), 'plasma-mcp.toml']);
-    try {
-        const [ok, bytes] = GLib.file_get_contents(path);
-        if (!ok)
-            return false;
-        const text = new TextDecoder().decode(bytes);
-        const tiers = text.split(/^\s*\[/m).find(s => s.startsWith('tiers]'));
-        return !!tiers && /^\s*private\s*=\s*true\b/m.test(tiers);
-    } catch (e) {
-        return false;
+function tile(w, mode) {
+    if (mode === 'maximize') {
+        maximize(w);
+    } else if (mode === 'unmaximize') {
+        unmaximize(w);
+    } else {
+        const a = w.get_work_area_current_monitor();
+        const halves = {
+            left: [a.x, a.y, a.width / 2, a.height],
+            right: [a.x + a.width / 2, a.y, a.width / 2, a.height],
+            top: [a.x, a.y, a.width, a.height / 2],
+            bottom: [a.x, a.y + a.height / 2, a.width, a.height / 2],
+        };
+        if (!(mode in halves))
+            throw new Error(`mode must be one of left, right, top, bottom, maximize, unmaximize`);
+        if (isMaximized(w))
+            unmaximize(w);
+        if (w.minimized)
+            w.unminimize();
+        const [x, y, width, height] = halves[mode].map(Math.floor);
+        w.move_resize_frame(true, x, y, width, height);
     }
+    return info(w);
+}
+
+function reply(invocation, fn) {
+    try {
+        invocation.return_value(new GLib.Variant('(s)', [JSON.stringify(fn())]));
+    } catch (e) {
+        invocation.return_dbus_error('org.plasmamcp.Shell.Error', e.message);
+    }
+}
+
+function privateTierIn(text) {
+    // Mirrors plasma-mcp's policy file: [tiers] private = true
+    const tiers = text.split(/^\s*\[/m).find(s => s.startsWith('tiers]'));
+    return !!tiers && /^\s*private\s*=\s*true\b/m.test(tiers);
+}
+
+// Reads the policy file asynchronously (it can change at any time, so it isn't cached)
+// and calls back with whether the private tier is on. Missing or unreadable means off.
+function checkPrivateTier(cancellable, callback) {
+    const file = Gio.File.new_for_path(
+        GLib.build_filenamev([GLib.get_user_config_dir(), 'plasma-mcp.toml']));
+    file.load_contents_async(cancellable, (f, res) => {
+        let enabled = false;
+        try {
+            const [, bytes] = f.load_contents_finish(res);
+            enabled = privateTierIn(new TextDecoder().decode(bytes));
+        } catch (e) {
+            if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                return;
+        }
+        callback(enabled);
+    });
 }
 
 class Bridge {
@@ -114,6 +157,7 @@ class Bridge {
     }
 
     start() {
+        this._cancellable = new Gio.Cancellable();
         this._dbus = Gio.DBusExportedObject.wrapJSObject(IFACE, this);
         this._dbus.export(Gio.DBus.session, OBJ_PATH);
         this._nameId = Gio.bus_own_name_on_connection(Gio.DBus.session, BUS_NAME,
@@ -130,14 +174,20 @@ class Bridge {
             this._emit('WorkspaceEvent', {type: 'desktop_switched',
                 index: global.workspace_manager.get_active_workspace_index()}));
         this._connect(display.get_selection(), 'owner-changed', (_s, type) => {
-            if (type === Meta.SelectionType.SELECTION_CLIPBOARD && privateTierEnabled())
-                this._dbus.emit_signal('ClipboardChanged', null);
+            if (type !== Meta.SelectionType.SELECTION_CLIPBOARD)
+                return;
+            checkPrivateTier(this._cancellable, enabled => {
+                if (enabled)
+                    this._dbus?.emit_signal('ClipboardChanged', null);
+            });
         });
         for (const a of global.get_window_actors())
             this._track(a.meta_window, false);
     }
 
     stop() {
+        this._cancellable?.cancel();
+        this._cancellable = null;
         for (const [obj, id] of this._handlers)
             obj.disconnect(id);
         this._handlers = [];
@@ -198,55 +248,41 @@ class Bridge {
             current_workspace: wm.get_active_workspace_index()});
     }
 
-    FocusWindow(id) {
-        const w = findWindow(id);
-        Main.activateWindow(w);  // switches workspace and un-minimizes
-        return JSON.stringify(info(w));
+    // Methods that can fail are the Async form so expected errors (unknown window, bad
+    // workspace) go back to the caller as D-Bus errors without a stack trace in the log.
+    FocusWindowAsync([id], invocation) {
+        reply(invocation, () => {
+            const w = findWindow(id);
+            Main.activateWindow(w);  // switches workspace and un-minimizes
+            return info(w);
+        });
     }
 
-    MoveToWorkspace(id, index) {
-        const w = findWindow(id);
-        const n = global.workspace_manager.get_n_workspaces();
-        if (index < 0 || index >= n)
-            throw new Error(`no workspace ${index + 1} (there are ${n})`);
-        w.change_workspace_by_index(index, false);
-        return JSON.stringify(info(w));
+    MoveToWorkspaceAsync([id, index], invocation) {
+        reply(invocation, () => {
+            const w = findWindow(id);
+            const n = global.workspace_manager.get_n_workspaces();
+            if (index < 0 || index >= n)
+                throw new Error(`no workspace ${index + 1} (there are ${n})`);
+            w.change_workspace_by_index(index, false);
+            return info(w);
+        });
     }
 
-    TileWindow(id, mode) {
-        const w = findWindow(id);
-        if (mode === 'maximize') {
-            maximize(w);
-        } else if (mode === 'unmaximize') {
-            unmaximize(w);
-        } else {
-            const a = w.get_work_area_current_monitor();
-            const halves = {
-                left: [a.x, a.y, a.width / 2, a.height],
-                right: [a.x + a.width / 2, a.y, a.width / 2, a.height],
-                top: [a.x, a.y, a.width, a.height / 2],
-                bottom: [a.x, a.y + a.height / 2, a.width, a.height / 2],
-            };
-            if (!(mode in halves))
-                throw new Error(`mode must be one of left, right, top, bottom, maximize, unmaximize`);
-            if (isMaximized(w))
-                unmaximize(w);
-            if (w.minimized)
-                w.unminimize();
-            const [x, y, width, height] = halves[mode].map(Math.floor);
-            w.move_resize_frame(true, x, y, width, height);
-        }
-        return JSON.stringify(info(w));
+    TileWindowAsync([id, mode], invocation) {
+        reply(invocation, () => tile(findWindow(id), mode));
     }
 
     GetClipboardAsync(_params, invocation) {
-        if (!privateTierEnabled()) {
-            invocation.return_dbus_error('org.plasmamcp.Shell.Denied',
-                "clipboard reads need [tiers] private = true in ~/.config/plasma-mcp.toml");
-            return;
-        }
-        St.Clipboard.get_default().get_text(St.ClipboardType.CLIPBOARD, (_c, text) =>
-            invocation.return_value(new GLib.Variant('(s)', [text ?? ''])));
+        checkPrivateTier(this._cancellable, enabled => {
+            if (!enabled) {
+                invocation.return_dbus_error('org.plasmamcp.Shell.Denied',
+                    'clipboard reads need [tiers] private = true in ~/.config/plasma-mcp.toml');
+                return;
+            }
+            St.Clipboard.get_default().get_text(St.ClipboardType.CLIPBOARD, (_c, text) =>
+                invocation.return_value(new GLib.Variant('(s)', [text ?? ''])));
+        });
     }
 
     SetClipboard(text) {
