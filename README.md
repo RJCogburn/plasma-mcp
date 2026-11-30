@@ -10,6 +10,10 @@ simulated clicks.
 Every write can be previewed and undone. Ask your agent to "tile my editor next to the
 browser", "switch to a dark theme" or "tell me when the build notification arrives".
 
+Questions, ideas or something to show? Join the
+[Discussions](https://github.com/RJCogburn/plasma-mcp/discussions). Bugs go in
+[Issues](https://github.com/RJCogburn/plasma-mcp/issues).
+
 ## Contents
 
 - [Requirements](#requirements)
