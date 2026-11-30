@@ -39,8 +39,8 @@ Events (events.py, tools subscribe_events / poll_events / unsubscribe_events): b
 1000-event ring buffer + cursor long-poll. Kinds: windows (persistent KWin script `plasma_mcp_events` calling
 back to our bus; unloaded on unsubscribe/server exit via MCPServer lifespan, stale copy unloaded on start),
 desktops, media (MPRIS), config (kconfig ConfigChanged), screen, notifications (private tier, monitor conn).
-Verified live 2026-11-29 (kdialog window, scratch rc file, own low-urgency notification). Unreleased.
-Next candidates: release 0.2.0 with events; maybe MCP push (resource subscriptions) once clients use it.
+Verified live 2026-11-29 (kdialog window, scratch rc file, own low-urgency notification). Released 0.2.0.
+Next candidates: maybe MCP push (resource subscriptions) once clients use it.
 LATER: panels/widgets (plasmashell evaluateScript, `dangerous` tier), clipboard (klipper),
 shortcuts (kglobalaccel), power/battery events (UPower, system bus), GNOME backend.
 
