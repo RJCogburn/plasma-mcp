@@ -78,7 +78,7 @@ GNOME TEST VM: ~/VMs/plasma-mcp-gnome (run.sh headless, ssh.sh) = qcow2 overlay 
 (Fedora 44, GNOME 50; never run both VMs at once). In ssh: export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
 XDG_CURRENT_DESKTOP=GNOME; venv ~/pmcp; GNOME session id via `loginctl` (seat0) for lock tests; poweroff
 needs sudo (pw keyforge) and the qemu process may need SIGTERM after the guest halts.
-Verified live 2026-11-29 in the VM: reads, set/undo (dconf identical after), conflicts, DND, events, MCP stdio.
+Verified live 2026-11-29 in the VM: reads, set/undo (dconf identical after), conflicts, DND, events, MCP stdio. Released 0.7.0 (GNOME beta).
 NEXT (phase 2): GNOME Shell extension exposing windows + clipboard over D-Bus.
 
 ## Run

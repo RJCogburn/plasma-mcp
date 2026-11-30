@@ -1,2 +1,2 @@
 """plasma-mcp: KDE Plasma 6 desktop control for agents over MCP."""
-__version__ = "0.6.0"
+__version__ = "0.7.0"
