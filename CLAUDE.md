@@ -54,7 +54,7 @@ Clipboard (tools/clipboard.py): Klipper D-Bus. get_clipboard/clipboard_history =
 write + dry_run (no snapshot; old contents stay in Klipper history; Klipper can't delete one history item).
 Events kind `clipboard` (private): clipboardHistoryUpdated has no payload -> read text, emit only on change.
 Live clipboard tests: never print content; don't overwrite a rich (text/html, image) clipboard without asking
-(check `wl-paste --list-types`); restore the original text after. Write + events verified live 2026-11-29.
+(check `wl-paste --list-types`); restore the original text after. Write + events verified live 2026-11-29. Released 0.4.0.
 LATER: shortcuts (kglobalaccel), power/battery events (UPower, system bus), GNOME backend.
 
 ## Run
