@@ -66,7 +66,7 @@ Power (tools/power.py; events kind `power`, read tier): SYSTEM bus (Hub.sysbus +
 ActiveProfile via Properties.Set (polkit allows active session). logind PrepareForSleep/Shutdown. device_info uses
 `device_type` (not `type`: clashes with Hub.emit's arg). This machine is a desktop: only the G502 mouse battery
 (UPower calls it a keyboard). Verified live 2026-11-29: power_status, profile switch + profile_changed events.
-AC/lid/level/sleep events are unit-tested only (no laptop; don't suspend the user's machine).
+AC/lid/level/sleep events are unit-tested only (no laptop; don't suspend the user's machine).  Released 0.6.0.
 LATER: GNOME backend.
 
 ## Run
