@@ -10,9 +10,11 @@ from mcp.server.mcpserver import MCPServer
 
 from . import __version__, events, policy
 from .desktop import DESKTOP, GNOME, KDE
+from .gnome import clipboard as gnome_clipboard
 from .gnome import gsettings as gnome_settings
 from .gnome import shortcuts as gnome_shortcuts
 from .gnome import theme as gnome_theme
+from .gnome import windows as gnome_windows
 from .tools import (clipboard, media, notifications, panels, power, settings, shortcuts, theme,
                     windows)
 
@@ -392,7 +394,58 @@ def gnome_set_shortcut(component: str, action: str, keys: list[str],
     return gnome_shortcuts.set_shortcut(component, action, keys, dry_run)
 
 
+@tool(GNOME, name="list_windows")
+async def gnome_list_windows() -> dict:
+    """List windows (id, app, caption, workspace, geometry, active/minimized/maximized) and
+    the workspaces. Use the `id` with focus_window / move_to_desktop / tile_window. Needs
+    the plasma-mcp GNOME Shell extension (`plasma-mcp install-gnome-extension`)."""
+    return await gnome_windows.list_windows()
+
+
+@tool(GNOME, name="focus_window")
+async def gnome_focus_window(window_id: str) -> dict:
+    """Activate a window (switches to its workspace and un-minimizes it)."""
+    return await gnome_windows.focus(window_id)
+
+
+@tool(GNOME, name="move_to_desktop")
+async def gnome_move_to_desktop(window_id: str, desktop: str) -> dict:
+    """Move a window to a workspace, by name or 1-based number."""
+    return await gnome_windows.move_to_desktop(window_id, desktop)
+
+
+@tool(GNOME, name="tile_window")
+async def gnome_tile_window(window_id: str, mode: str) -> dict:
+    """Tile a window: left, right, top, bottom (halves of its monitor's work area),
+    maximize, unmaximize. Fixed-size dialogs may ignore it."""
+    return await gnome_windows.tile(window_id, mode)
+
+
+@tool(GNOME, name="get_clipboard")
+async def gnome_get_clipboard(max_chars: int = 10_000) -> dict:
+    """The current clipboard text. Needs the 'private' tier (the extension checks it too)."""
+    return await gnome_clipboard.get_clipboard(max_chars)
+
+
+@tool(GNOME, name="set_clipboard")
+async def gnome_set_clipboard(text: str, dry_run: bool = True) -> str:
+    """Put text on the clipboard. dry_run=True by default. GNOME keeps no clipboard
+    history, so the previous contents are replaced for good."""
+    return await gnome_clipboard.set_clipboard(text, dry_run)
+
+
 def main():
+    import sys
+    cmd = sys.argv[1] if len(sys.argv) > 1 else None
+    if cmd in ("install-gnome-extension", "uninstall-gnome-extension"):
+        from .gnome import install
+        print(install.install() if cmd.startswith("install") else install.uninstall())
+        return
+    if cmd in ("-h", "--help"):
+        print("usage: plasma-mcp                        run the MCP server (stdio)\n"
+              "       plasma-mcp install-gnome-extension   install the GNOME Shell bridge\n"
+              "       plasma-mcp uninstall-gnome-extension remove it")
+        return
     mcp.run()
 
 

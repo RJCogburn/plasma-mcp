@@ -208,7 +208,7 @@ nothing is lost between calls. The buffer holds the last 1000, and `poll_events`
 
 ## GNOME
 
-On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 20 tools. Media,
+On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 26 tools. Media,
 notifications (Do Not Disturb = GNOME's notification banners off), power, events and
 `undo_last` work as on KDE. These tools have GNOME versions:
 
@@ -222,17 +222,39 @@ notifications (Do Not Disturb = GNOME's notification banners off), power, events
 | `set_theme` | write | Change any of those. **Dry run by default.** |
 | `list_shortcuts` | read | Window manager, Shell and media-key shortcuts, e.g. `Super+Shift+Left`. |
 | `set_shortcut` | write | Set or disable a shortcut; refuses keys already in use. **Dry run by default.** |
+| `list_windows` | read | Windows and workspaces, in the same shape as on KDE. Needs the extension. |
+| `focus_window` | write | Activate a window (switches workspace, un-minimizes). Needs the extension. |
+| `move_to_desktop` | write | Move a window to a workspace by name or number. Needs the extension. |
+| `tile_window` | write | `left` / `right` / `top` / `bottom` half, `maximize`, `unmaximize`. Needs the extension. |
+| `get_clipboard` | **private** | The clipboard text. Needs the extension. |
+| `set_clipboard` | write | Put text on the clipboard. **Dry run by default.** Needs the extension. |
 
-Event kinds on GNOME: `media`, `power`, `notifications`, `screen` (lock/unlock) and
-`config` (`config_changed` lists the changed dconf keys).
+Event kinds on GNOME: `media`, `power`, `notifications`, `screen` (lock/unlock),
+`config` (`config_changed` lists the changed dconf keys), and with the extension
+`windows`, `desktops` (workspace switches) and `clipboard`.
+
+### The GNOME Shell extension
+
+GNOME's Wayland session has no public API for windows or the clipboard, so those tools
+use a small bundled GNOME Shell extension (GNOME 45 to 50). Install it once:
+
+```sh
+plasma-mcp install-gnome-extension     # then log out and back in
+plasma-mcp uninstall-gnome-extension   # to remove it
+```
+
+It exposes `org.plasmamcp.Shell` on your session bus. Clipboard text is never sent in a
+broadcast signal, and the extension itself refuses clipboard reads unless
+`private = true` is set in `~/.config/plasma-mcp.toml`, so turning on the extension
+doesn't hand your clipboard to every program on the bus. Like other session-bus services,
+it trusts programs running as your user (sandboxed Flatpak apps can't reach it).
 
 Undo works the same way: `undo_last` puts each changed key back, or resets it to its
 default if it was never set, so dconf ends up exactly as it was.
 
-Not on GNOME yet: windows and the clipboard (GNOME's Wayland session has no public API for
-them; they will need a GNOME Shell extension), invoking shortcuts, and panels/widgets
-(no GNOME equivalent). On other desktops, the desktop-independent tools (media,
-notifications, power, events) are available.
+Not on GNOME: clipboard history (GNOME keeps none), invoking shortcuts, and
+panels/widgets (no GNOME equivalent). On other desktops, the desktop-independent tools
+(media, notifications, power, events) are available.
 
 Tested on Fedora 44 with GNOME 50.
 

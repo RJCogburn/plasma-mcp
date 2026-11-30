@@ -1,0 +1,8 @@
+{
+  "uuid": "plasma-mcp@rjcogburn.github.io",
+  "name": "plasma-mcp bridge",
+  "description": "Lets the plasma-mcp server list, focus, move and tile windows and use the clipboard over D-Bus (org.plasmamcp.Shell). Clipboard reads are refused unless the 'private' tier is enabled in ~/.config/plasma-mcp.toml.",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
+  "url": "https://github.com/RJCogburn/plasma-mcp",
+  "version-name": "1"
+}

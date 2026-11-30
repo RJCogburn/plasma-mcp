@@ -79,7 +79,15 @@ GNOME TEST VM: ~/VMs/plasma-mcp-gnome (run.sh headless, ssh.sh) = qcow2 overlay 
 XDG_CURRENT_DESKTOP=GNOME; venv ~/pmcp; GNOME session id via `loginctl` (seat0) for lock tests; poweroff
 needs sudo (pw keyforge) and the qemu process may need SIGTERM after the guest halts.
 Verified live 2026-11-29 in the VM: reads, set/undo (dconf identical after), conflicts, DND, events, MCP stdio. Released 0.7.0 (GNOME beta).
-NEXT (phase 2): GNOME Shell extension exposing windows + clipboard over D-Bus.
+GNOME phase 2 (gnome/extension/{extension.js,metadata.json} shipped as package data; uuid
+plasma-mcp@rjcogburn.github.io; D-Bus org.plasmamcp.Shell; client gnome/shellext.py; tools gnome/windows.py +
+gnome/clipboard.py, same names/shapes as KDE; GNOME now 26 tools; events windows/desktops/clipboard from extension
+signals). CLI: `plasma-mcp install-gnome-extension` (copy + enabled-extensions; Wayland needs re-login; in the VM
+`sudo systemctl restart gdm` re-logs the autologin session). Privacy: ClipboardChanged carries no text; extension
+refuses GetClipboard unless [tiers] private = true. LESSONS: GNOME 49+ maximize()/unmaximize() take no args (JS
+warns, doesn't throw) -> pick by Meta.Window.prototype.is_maximized; window-created fires before title/class ->
+report on 'shown'; dynamic workspaces renumber when one empties (desktop_switched to the new index is expected).
+Verified live 2026-11-30 in the VM (GNOME 50): list/focus/move/tile/maximize, events, clipboard, private refusal.
 
 ## Run
     uv sync --extra dev && uv run pytest

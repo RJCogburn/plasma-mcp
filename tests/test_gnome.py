@@ -33,9 +33,10 @@ def test_server_tools_per_desktop():
         names[d] = set(json.loads(out))
     assert {"list_panels", "list_windows", "apply_theme", "get_clipboard"} <= names["kde"]
     assert {"get_setting", "set_setting", "list_settings", "set_theme", "theme_options",
-            "current_theme", "list_shortcuts", "set_shortcut", "power_status"} <= names["gnome"]
-    assert not {"list_panels", "list_windows", "get_clipboard", "invoke_shortcut",
-                "apply_theme"} & names["gnome"]
+            "current_theme", "list_shortcuts", "set_shortcut", "power_status", "list_windows",
+            "focus_window", "move_to_desktop", "tile_window", "get_clipboard",
+            "set_clipboard"} <= names["gnome"]
+    assert not {"list_panels", "clipboard_history", "invoke_shortcut", "apply_theme"} & names["gnome"]
     assert names["other"] < names["gnome"] and "get_setting" not in names["other"]
 
 
@@ -183,8 +184,10 @@ def test_tiers(fake, monkeypatch):
 # -- events on GNOME ----------------------------------------------------------------
 def test_gnome_event_kinds(monkeypatch):
     monkeypatch.setattr(events, "DESKTOP", "gnome")
-    assert events.available_kinds() == {"media", "config", "screen", "notifications", "power"}
+    assert events.available_kinds() == set(events.KINDS)
     assert events._matches("config") == events.GNOME_MATCHES["config"]
+    assert "org.plasmamcp.Shell" in events._matches("windows")[0]
+    monkeypatch.setattr(events, "DESKTOP", "other")
     with pytest.raises(ValueError, match="unsupported"):
         asyncio.run(events.Hub().subscribe(["windows"]))
 

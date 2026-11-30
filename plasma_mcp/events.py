@@ -23,6 +23,8 @@ from dbus_next.service import ServiceInterface, method
 
 from . import kwin, policy
 from .desktop import DESKTOP, GNOME, KDE, OTHER
+from .gnome import shellext
+from .gnome import windows as gnome_windows
 from .tools import clipboard, notifications, power
 
 # kind -> permission tier needed to subscribe to / read it
@@ -30,13 +32,17 @@ KINDS = {"windows": "read", "desktops": "read", "media": "read", "config": "read
          "screen": "read", "notifications": "private", "clipboard": "private", "power": "read"}
 BATTERY_STEP = 5  # report battery_level each time the percentage crosses a multiple of this
 # Kinds each desktop can deliver (windows/desktops need KWin, clipboard needs Klipper).
-DESKTOP_KINDS = {KDE: set(KINDS), GNOME: {"media", "config", "screen", "notifications", "power"},
+DESKTOP_KINDS = {KDE: set(KINDS), GNOME: set(KINDS),  # GNOME windows/desktops/clipboard: Shell extension
                  OTHER: {"media", "notifications", "power"}}
+_EXT = f"type='signal',sender='{shellext.SVC}',path='{shellext.PATH}',interface='{shellext.SVC}'"
 DCONF = "ca.desrt.dconf.Writer"
 GNOME_SCREENSAVER = "org.gnome.ScreenSaver"
 GNOME_MATCHES = {  # replace the KDE rules for these kinds on GNOME
     "config": [f"type='signal',interface='{DCONF}',member='Notify'"],
     "screen": [f"type='signal',interface='{GNOME_SCREENSAVER}',member='ActiveChanged'"],
+    "windows": [_EXT + ",member='WindowEvent'"],
+    "desktops": [_EXT + ",member='WorkspaceEvent'"],
+    "clipboard": [_EXT + ",member='ClipboardChanged'"],
 }
 
 
@@ -191,8 +197,16 @@ class Hub:
                 for rule in _matches(k):
                     await self._dbus("AddMatch", rule)
                 start = getattr(self, f"_start_{k}", None)
-                if start:
-                    await start()
+                try:
+                    if start:
+                        await start()
+                except Exception:
+                    for rule in _matches(k):  # don't leave half a subscription behind
+                        await self._dbus("RemoveMatch", rule)
+                    if not self.active:
+                        self.bus.disconnect()
+                        self.bus = None
+                    raise
                 self.active.add(k)
         return {"subscribed": sorted(self.active), "cursor": self.seq}
 
@@ -234,6 +248,9 @@ class Hub:
 
     # -- per-kind setup (initial state, so the first change is reported correctly) --------
     async def _start_desktops(self):
+        if DESKTOP == GNOME:
+            await shellext.call("GetVersion", bus=self.bus)  # raises with an install hint
+            return
         (v,) = await self._call("org.kde.KWin", "/VirtualDesktopManager",
                                 "org.freedesktop.DBus.Properties", "Get", "ss", [VDM, "desktops"])
         self._desktops = {d[1]: d[2] for d in v.value}
@@ -266,6 +283,9 @@ class Hub:
         self._media.clear()
 
     async def _start_windows(self):
+        if DESKTOP == GNOME:
+            await shellext.call("GetVersion", bus=self.bus)  # raises with an install hint
+            return
         b = self.bus
         try:
             await kwin._kwin_call(b, "unloadScript", "s", [SCRIPT])  # stale one from a crash
@@ -280,6 +300,8 @@ class Hub:
         await kwin._kwin_call(b, "start")
 
     async def _stop_windows(self):
+        if DESKTOP == GNOME:
+            return
         try:
             await kwin._kwin_call(self.bus, "unloadScript", "s", [SCRIPT])
         finally:
@@ -288,6 +310,9 @@ class Hub:
                 self._script_file = None
 
     async def _start_clipboard(self):
+        if DESKTOP == GNOME:
+            self._clip = await shellext.call("GetClipboard", bus=self.bus)  # raises if no extension
+            return
         try:
             (self._clip,) = await clipboard.call(self.bus, "getClipboardContents")
         except RuntimeError:
@@ -300,7 +325,10 @@ class Hub:
         """clipboardHistoryUpdated carries no data and also fires for history-only changes
         (e.g. reordering), so read the current text and report only real changes."""
         try:
-            (text,) = await clipboard.call(self.bus, "getClipboardContents")
+            if DESKTOP == GNOME:
+                text = await shellext.call("GetClipboard", bus=self.bus) or ""
+            else:
+                (text,) = await clipboard.call(self.bus, "getClipboardContents")
         except Exception:
             return
         if "clipboard" in self.active and text != self._clip:
@@ -423,6 +451,8 @@ class Hub:
         elif i == "org.kde.kconfig.notify" and m == "ConfigChanged" and "config" in a:
             changes = {g: sorted(_str(k) for k in keys) for g, keys in msg.body[0].items()}
             self.emit("config", "config_changed", file=_config_file(msg.path), changes=changes)
+        elif i == shellext.SVC:
+            self._on_extension(m, msg.body)
         elif i == DCONF and m == "Notify" and "config" in a:
             # body: (prefix, relative keys, tag); a single changed key comes as prefix = full path
             prefix, rel = msg.body[0], list(msg.body[1]) or [""]
@@ -447,6 +477,24 @@ class Hub:
                 self._media.pop(player, None)
                 self.emit("media", "player_closed", player=player)
         return None
+
+    def _on_extension(self, member: str, body: list):
+        """Signals from the GNOME Shell extension (org.plasmamcp.Shell)."""
+        a = self.active
+        if member == "ClipboardChanged" and "clipboard" in a:
+            self._spawn(self._read_clipboard())
+            return
+        if not body:
+            return
+        o = json.loads(body[0])
+        if member == "WindowEvent" and "windows" in a:
+            ws = o["window"].get("workspace")
+            names = gnome_windows.workspace_names((ws or 0) + 1)
+            self.emit("windows", o["type"], window=gnome_windows.shape(o["window"], names))
+        elif member == "WorkspaceEvent" and "desktops" in a:
+            idx = o["index"]
+            self.emit("desktops", "desktop_switched", id=str(idx + 1),
+                      name=gnome_windows.workspace_names(idx + 1)[idx])
 
     def _on_desktop(self, member: str, body: list):
         if member == "currentChanged":
