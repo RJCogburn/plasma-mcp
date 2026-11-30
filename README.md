@@ -127,6 +127,28 @@ The tier column refers to the permission tiers described [below](#permissions).
 | `media_status` | read | MPRIS players with playback status and the current track. |
 | `media_play_pause` | write | Toggle play/pause on a player. |
 
+### Events
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `subscribe_events` | read (`notifications`: **private**) | Start buffering events of the given kinds in the background. Returns a `cursor`. |
+| `poll_events` | read | Events after `cursor`, oldest first, plus the next `cursor`. `wait_seconds` (up to 120) waits for the first event. |
+| `unsubscribe_events` | read | Stop listening (all kinds when none are given). |
+
+| Kind | Events |
+|---|---|
+| `windows` | `window_opened`, `window_closed`, `window_focused` (with the window's id, app, title, geometry) |
+| `desktops` | `desktop_switched`, `desktop_added`, `desktop_removed`, `desktop_renamed` |
+| `media` | `playback` (Playing / Paused / Stopped), `track`, `player_opened`, `player_closed` |
+| `config` | `config_changed`: which KConfig file, groups and keys changed (names only, no values) |
+| `screen` | `screen_locked`, `screen_unlocked` |
+| `notifications` | `notification` from any app (app, summary, body, urgency) |
+
+An agent subscribes once and then polls in a loop, for example: "subscribe to windows and
+media, then tell me when a new window opens". Events are kept until they're read, so
+nothing is lost between calls. The buffer holds the last 1000, and `poll_events` reports
+`missed` if older ones were dropped.
+
 ## Permissions
 
 Tools are grouped into tiers. You choose which tiers are enabled in
@@ -171,6 +193,11 @@ Two KDE details matter here:
 - **Notifications**: `org.freedesktop.Notifications`. Watching uses a D-Bus monitor
   connection (`BecomeMonitor`) that only matches `Notify` calls.
 - **Media**: MPRIS over the session bus.
+- **Events**: one shared D-Bus connection with signal matches for desktops, screen lock,
+  KConfig changes and MPRIS, plus a monitor connection for notifications. Window events
+  come from a long-running KWin script (`plasma_mcp_events`) that calls back over D-Bus.
+  Nothing listens until something subscribes, and everything (including the KWin script)
+  is removed on unsubscribe or when the server exits.
 
 ## Limitations
 
@@ -183,6 +210,9 @@ Two KDE details matter here:
 - **Window geometry updates asynchronously.** After `tile_window`, call `list_windows`
   again about half a second later to see the new size.
 - **Fixed-size dialogs** ignore tile and maximize.
+- **Events are polled, not pushed.** Agents call `poll_events` (with `wait_seconds` to
+  block until something happens); MCP clients don't yet act on server-pushed events.
+  KWin reports `window_focused` for a new window just before `window_opened`.
 - **Do Not Disturb.** While it is on, only `critical` notifications pop up. plasma-mcp never
   changes your Do Not Disturb setting.
 

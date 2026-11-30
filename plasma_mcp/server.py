@@ -4,12 +4,23 @@
 """
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
 from mcp.server.mcpserver import MCPServer
 
-from . import __version__
+from . import __version__, events, policy
 from .tools import media, notifications, settings, theme, windows
 
-mcp = MCPServer("plasma", version=__version__)
+
+@asynccontextmanager
+async def _lifespan(_server):
+    try:
+        yield {}
+    finally:
+        await events.HUB.close()  # unload the KWin event script, drop D-Bus matches
+
+
+mcp = MCPServer("plasma", version=__version__, lifespan=_lifespan)
 
 
 @mcp.tool()
@@ -124,6 +135,36 @@ async def watch_notifications(seconds: float = 10.0, max_count: int = 20,
     """Collect notifications sent by ANY app for up to `seconds` (max 120). Reads private
     content (chat messages etc.), so it needs the 'private' tier in ~/.config/plasma-mcp.toml."""
     return await notifications.watch_notifications(seconds, max_count, app_filter)
+
+
+@mcp.tool()
+async def subscribe_events(kinds: list[str]) -> dict:
+    """Start buffering desktop events in the background, then read them with poll_events.
+    Kinds: windows (window_opened / window_closed / window_focused), desktops
+    (desktop_switched / added / removed / renamed), media (playback / track /
+    player_opened / player_closed), config (config_changed: KConfig file + group/key names,
+    e.g. the user changed a setting or theme), screen (screen_locked / screen_unlocked),
+    notifications (other apps' notifications; needs the 'private' tier).
+    Returns the current `cursor`: pass it to poll_events to get only events after now."""
+    return await events.HUB.subscribe(kinds)
+
+
+@mcp.tool()
+async def poll_events(cursor: int = 0, wait_seconds: float = 0, max_count: int = 50,
+                      kinds: list[str] | None = None) -> dict:
+    """Get buffered events with seq > cursor (oldest first) plus the next `cursor` to pass
+    back. wait_seconds (max 120) long-polls: return as soon as an event arrives, or empty
+    after the wait. `kinds` filters (events of other kinds are skipped, not kept).
+    `missed` > 0 means events fell out of the 1000-event buffer between polls."""
+    policy.require("read")
+    return await events.HUB.poll(cursor, wait_seconds, max_count, kinds,
+                                 allowed=events.allowed_kinds())
+
+
+@mcp.tool()
+async def unsubscribe_events(kinds: list[str] | None = None) -> dict:
+    """Stop listening for the given event kinds (all when omitted)."""
+    return await events.HUB.unsubscribe(kinds)
 
 
 def main():

@@ -35,9 +35,14 @@ Notify calls; handler must return True so the monitor connection never replies).
 v1 feature set DONE. RELEASED v0.1.0 on PyPI + GitHub 2026-11-29. Release = bump version in pyproject.toml, server.json AND
 __init__.py, push tag vX.Y.Z; .github/workflows/release.yml publishes via PyPI trusted publishing (env `pypi`),
 then to the MCP registry as io.github.RJCogburn/plasma-mcp (OIDC; README must keep the mcp-name comment).
-Next candidates: event streaming.
+Events (events.py, tools subscribe_events / poll_events / unsubscribe_events): background Hub with a
+1000-event ring buffer + cursor long-poll. Kinds: windows (persistent KWin script `plasma_mcp_events` calling
+back to our bus; unloaded on unsubscribe/server exit via MCPServer lifespan, stale copy unloaded on start),
+desktops, media (MPRIS), config (kconfig ConfigChanged), screen, notifications (private tier, monitor conn).
+Verified live 2026-11-29 (kdialog window, scratch rc file, own low-urgency notification). Unreleased.
+Next candidates: release 0.2.0 with events; maybe MCP push (resource subscriptions) once clients use it.
 LATER: panels/widgets (plasmashell evaluateScript, `dangerous` tier), clipboard (klipper),
-shortcuts (kglobalaccel), event streaming, GNOME backend.
+shortcuts (kglobalaccel), power/battery events (UPower, system bus), GNOME backend.
 
 ## Run
     uv sync --extra dev && uv run pytest

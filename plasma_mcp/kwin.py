@@ -21,10 +21,7 @@ from dbus_next.service import ServiceInterface, method
 IFACE = "org.plasmamcp.Reply"
 OBJ_PATH = "/org/plasmamcp/Reply"
 
-PRELUDE = """
-function reply(obj) {
-  callDBus(%(service)s, %(path)s, %(iface)s, "Reply", JSON.stringify(obj));
-}
+WININFO_JS = """
 function winInfo(w) {
   var g = w.frameGeometry;
   return {id: String(w.internalId), caption: String(w.caption || ""),
@@ -33,6 +30,12 @@ function winInfo(w) {
           on_all_desktops: w.onAllDesktops, minimized: w.minimized,
           active: workspace.activeWindow === w,
           geometry: {x: g.x, y: g.y, width: g.width, height: g.height}};
+}
+"""
+
+PRELUDE = WININFO_JS + """
+function reply(obj) {
+  callDBus(%(service)s, %(path)s, %(iface)s, "Reply", JSON.stringify(obj));
 }
 function findWindow(id) {
   var ws = workspace.windowList();

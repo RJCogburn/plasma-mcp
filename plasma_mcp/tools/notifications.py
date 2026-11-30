@@ -74,6 +74,29 @@ async def notification_status() -> dict:
         bus.disconnect()
 
 
+def parse_notify(msg: Message) -> dict | None:
+    """Notify method call seen by a monitor -> {app, summary, body, urgency}, else None."""
+    if msg.message_type != MessageType.METHOD_CALL or msg.member != "Notify" \
+            or msg.interface != SVC or len(msg.body) < 8:
+        return None
+    app, _rid, _icon, summary, body, _actions, hints, _timeout = msg.body[:8]
+    u = hints.get("urgency")
+    return {"app": app, "summary": summary, "body": body,
+            "urgency": {0: "low", 1: "normal", 2: "critical"}.get(u.value if u else 1, "normal")}
+
+
+async def become_monitor(bus: MessageBus, handler) -> None:
+    """Turn `bus` into a monitor that sees only Notify calls. `handler` must return True
+    (a monitor connection must never send replies) and the bus can't be used for anything else."""
+    rule = f"type='method_call',interface='{SVC}',member='Notify'"
+    r = await bus.call(Message(destination="org.freedesktop.DBus", path="/org/freedesktop/DBus",
+                               interface="org.freedesktop.DBus.Monitoring",
+                               member="BecomeMonitor", signature="asu", body=[[rule], 0]))
+    if r.message_type == MessageType.ERROR:
+        raise RuntimeError(f"BecomeMonitor: {r.error_name} {r.body}")
+    bus.add_message_handler(handler)
+
+
 async def watch_notifications(seconds: float = 10.0, max_count: int = 20,
                               app_filter: str | None = None) -> list[dict]:
     """Collect notifications sent by any app for `seconds` (max 120)."""
@@ -85,27 +108,15 @@ async def watch_notifications(seconds: float = 10.0, max_count: int = 20,
     t0 = time.monotonic()
 
     def handler(msg: Message):
-        if msg.message_type == MessageType.METHOD_CALL and msg.member == "Notify" \
-                and msg.interface == SVC and len(msg.body) >= 8:
-            app, _rid, _icon, summary, body, _actions, hints, _timeout = msg.body[:8]
-            if not app_filter or app_filter.lower() in str(app).lower():
-                u = hints.get("urgency")
-                seen.append({"t": round(time.monotonic() - t0, 2), "app": app,
-                             "summary": summary, "body": body,
-                             "urgency": {0: "low", 1: "normal", 2: "critical"}.get(
-                                 u.value if u else 1, "normal")})
-                if len(seen) >= max_count:
-                    done.set()
+        n = parse_notify(msg)
+        if n and (not app_filter or app_filter.lower() in str(n["app"]).lower()):
+            seen.append({"t": round(time.monotonic() - t0, 2), **n})
+            if len(seen) >= max_count:
+                done.set()
         return True  # handled: a monitor connection must never send replies
 
     try:
-        rule = f"type='method_call',interface='{SVC}',member='Notify'"
-        r = await bus.call(Message(destination="org.freedesktop.DBus", path="/org/freedesktop/DBus",
-                                   interface="org.freedesktop.DBus.Monitoring",
-                                   member="BecomeMonitor", signature="asu", body=[[rule], 0]))
-        if r.message_type == MessageType.ERROR:
-            raise RuntimeError(f"BecomeMonitor: {r.error_name} {r.body}")
-        bus.add_message_handler(handler)
+        await become_monitor(bus, handler)
         try:
             await asyncio.wait_for(done.wait(), seconds)
         except asyncio.TimeoutError:
