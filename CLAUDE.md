@@ -40,8 +40,17 @@ Events (events.py, tools subscribe_events / poll_events / unsubscribe_events): b
 back to our bus; unloaded on unsubscribe/server exit via MCPServer lifespan, stale copy unloaded on start),
 desktops, media (MPRIS), config (kconfig ConfigChanged), screen, notifications (private tier, monitor conn).
 Verified live 2026-11-29 (kdialog window, scratch rc file, own low-urgency notification). Released 0.2.0.
-Next candidates: maybe MCP push (resource subscriptions) once clients use it.
-LATER: panels/widgets (plasmashell evaluateScript, `dangerous` tier), clipboard (klipper),
+Panels/widgets (tools/panels.py, shell.py, panel_restore.py): plasmashell evaluateScript; args go in as
+JSON (`ARGS`), never spliced. Reads = read tier, all writes = dangerous + dry_run + snapshot. LESSONS (verified
+live 2026-11-29 on throwaway top panels): widget order = sort by geometry (AppletOrder config lags/gets rewritten;
+writing it does NOT reorder live; setting widget geometry doesn't move panel widgets -> no move_widget).
+Insert-before = addWidget(plugin, x, y) in layout coords = geometry - first widget's pos + 1; a just-created
+panel isn't laid out (all widgets at 0) -> retry. plasmashellrc panel settings flush ~10 s late -> snapshots
+also capture live panel settings; undo = stop plasmashell, copy files, start, panel_restore re-applies.
+Removing a panel leaves [PlasmaViews][Panel N] in plasmashellrc (normal Plasma behaviour).
+Live panel tests: throwaway panel only, back up appletsrc+plasmashellrc first, delete your test snapshots after.
+Next candidates: maybe MCP push (resource subscriptions) once clients use it; move_widget via restart.
+LATER: clipboard (klipper),
 shortcuts (kglobalaccel), power/battery events (UPower, system bus), GNOME backend.
 
 ## Run

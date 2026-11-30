@@ -127,6 +127,23 @@ The tier column refers to the permission tiers described [below](#permissions).
 | `media_status` | read | MPRIS players with playback status and the current track. |
 | `media_play_pause` | write | Toggle play/pause on a player. |
 
+### Panels and widgets
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `list_panels` | read | Panels (screen, location, height, alignment, hiding, length mode, floating) with their widgets in on-screen order, plus the desktops and their widgets. |
+| `list_widget_types` | read | Installed widget plugins, e.g. `org.kde.plasma.digitalclock`. `search` filters. |
+| `get_widget_config` | read | A widget's options in one config group (e.g. `Appearance`). |
+| `add_widget` | **dangerous** | Add a widget to a panel (at the end or before another widget) or to a desktop. **Dry run by default.** |
+| `remove_widget` | **dangerous** | Remove a widget. **Dry run by default.** |
+| `set_panel` | **dangerous** | Change a panel's location, height, alignment, hiding, length mode or floating. **Dry run by default.** |
+| `add_panel` | **dangerous** | Create a panel on a screen with a list of widgets. **Dry run by default.** |
+| `remove_panel` | **dangerous** | Remove a panel and its widgets. **Dry run by default.** |
+| `set_widget_config` | **dangerous** | Set one widget option, e.g. a clock's `showSeconds`. **Dry run by default.** |
+
+Panel changes are in the `dangerous` tier because undoing them restarts plasmashell (your
+panels disappear for a second or two). They are still snapshotted and undoable.
+
 ### Events
 
 | Tool | Tier | What it does |
@@ -158,7 +175,7 @@ Tools are grouped into tiers. You choose which tiers are enabled in
 [tiers]
 read = true        # default: on
 write = true       # default: on  (every write is previewable and undoable)
-dangerous = false  # default: off (e.g. replacing your panel layout)
+dangerous = false  # default: off (panel and widget changes; undo restarts plasmashell)
 private = false    # default: off (reading other apps' notifications, e.g. chat messages)
 ```
 
@@ -179,7 +196,12 @@ Two KDE details matter here:
 
 - A global theme's values live in `~/.config/kdedefaults/`, not in the files you would
   expect. Snapshots include that folder.
-- Undoing `apply_theme(layout=true)` also restarts plasmashell to bring back your panels.
+- plasmashell keeps the panel layout in memory, writes it back when it exits, and writes
+  panel settings (height, alignment, ...) to disk about 10 seconds after a change. So
+  layout undo (panel tools and `apply_theme(layout=true)`) stops plasmashell, copies the
+  files back, starts it again, then re-applies each panel's settings as they were live
+  when the snapshot was taken. Verified live: a panel removed seconds after being
+  changed comes back exactly as it was.
 
 ## How it works
 
@@ -193,6 +215,9 @@ Two KDE details matter here:
 - **Notifications**: `org.freedesktop.Notifications`. Watching uses a D-Bus monitor
   connection (`BecomeMonitor`) that only matches `Notify` calls.
 - **Media**: MPRIS over the session bus.
+- **Panels and widgets**: plasmashell's desktop scripting API
+  (`org.kde.PlasmaShell.evaluateScript`). Tool arguments are passed to the script as a JSON
+  value, never spliced into its code. See `plasma_mcp/shell.py`.
 - **Events**: one shared D-Bus connection with signal matches for desktops, screen lock,
   KConfig changes and MPRIS, plus a monitor connection for notifications. Window events
   come from a long-running KWin script (`plasma_mcp_events`) that calls back over D-Bus.
@@ -210,6 +235,11 @@ Two KDE details matter here:
 - **Window geometry updates asynchronously.** After `tile_window`, call `list_windows`
   again about half a second later to see the new size.
 - **Fixed-size dialogs** ignore tile and maximize.
+- **Widgets can't be moved within a panel yet.** plasmashell's scripting API can insert a
+  new widget at a position but not reorder existing ones while it runs. Remove and re-add
+  instead (the widget's settings are lost).
+- **`get_widget_config` shows only options that have been set.** Defaults aren't stored, so
+  a fresh widget's group can look empty.
 - **Events are polled, not pushed.** Agents call `poll_events` (with `wait_seconds` to
   block until something happens); MCP clients don't yet act on server-pushed events.
   KWin reports `window_focused` for a new window just before `window_opened`.

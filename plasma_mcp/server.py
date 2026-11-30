@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from mcp.server.mcpserver import MCPServer
 
 from . import __version__, events, policy
-from .tools import media, notifications, settings, theme, windows
+from .tools import media, notifications, panels, settings, theme, windows
 
 
 @asynccontextmanager
@@ -135,6 +135,81 @@ async def watch_notifications(seconds: float = 10.0, max_count: int = 20,
     """Collect notifications sent by ANY app for up to `seconds` (max 120). Reads private
     content (chat messages etc.), so it needs the 'private' tier in ~/.config/plasma-mcp.toml."""
     return await notifications.watch_notifications(seconds, max_count, app_filter)
+
+
+@mcp.tool()
+async def list_panels() -> dict:
+    """Panels (id, screen, location, height, alignment, hiding, length_mode, floating and
+    their widgets in on-screen order) and desktops (wallpaper plugin, desktop widgets).
+    Widget and container ids feed the other panel tools. `locked` = widgets are locked."""
+    return await panels.list_panels()
+
+
+@mcp.tool()
+async def list_widget_types(search: str | None = None) -> list[dict]:
+    """Installed widget plugins (e.g. org.kde.plasma.digitalclock), with name/description
+    when the widget ships them. `search` filters by substring."""
+    return await panels.list_widget_types(search)
+
+
+@mcp.tool()
+async def get_widget_config(widget_id: int, group: str = "General") -> dict:
+    """A widget's config values in one group (nested groups use '/'), plus its subgroups.
+    Most widgets keep their options in 'General' or 'Appearance'."""
+    return await panels.get_widget_config(widget_id, group)
+
+
+@mcp.tool()
+async def add_widget(plugin: str, container_id: int, before_widget_id: int | None = None,
+                     dry_run: bool = True) -> dict:
+    """Add a widget to a panel or desktop (container_id from list_panels). In a panel it
+    goes at the end, or just before `before_widget_id`. Needs the 'dangerous' tier;
+    dry_run=True by default. Snapshotted; undo_last restores (restarts plasmashell)."""
+    return await panels.add_widget(plugin, container_id, before_widget_id, dry_run)
+
+
+@mcp.tool()
+async def remove_widget(widget_id: int, dry_run: bool = True) -> dict:
+    """Remove a widget from its panel or desktop. Needs the 'dangerous' tier; dry_run=True
+    by default. Snapshotted; undo_last restores it with its settings."""
+    return await panels.remove_widget(widget_id, dry_run)
+
+
+@mcp.tool()
+async def set_panel(panel_id: int, location: str | None = None, height: int | None = None,
+                    alignment: str | None = None, hiding: str | None = None,
+                    length_mode: str | None = None, floating: bool | None = None,
+                    dry_run: bool = True) -> dict:
+    """Change a panel: location (top/bottom/left/right), height (16-300 px), alignment
+    (left/center/right), hiding (none/autohide/dodgewindows/windowsgobelow), length_mode
+    (fill/fit/custom), floating. Only the given ones change. Needs the 'dangerous' tier;
+    dry_run=True by default. Snapshotted; undo_last restores."""
+    return await panels.set_panel(panel_id, location, height, alignment, hiding,
+                                  length_mode, floating, dry_run)
+
+
+@mcp.tool()
+async def add_panel(location: str = "top", screen: int = 0, widgets: list[str] | None = None,
+                    dry_run: bool = True) -> dict:
+    """Create a panel on a screen (0-based) with the given widget plugins in order. Needs
+    the 'dangerous' tier; dry_run=True by default. Snapshotted; undo_last removes it."""
+    return await panels.add_panel(location, screen, widgets, dry_run)
+
+
+@mcp.tool()
+async def remove_panel(panel_id: int, dry_run: bool = True) -> dict:
+    """Remove a panel and all its widgets. Needs the 'dangerous' tier; dry_run=True by
+    default (shows what's on it). Snapshotted; undo_last brings it back."""
+    return await panels.remove_panel(panel_id, dry_run)
+
+
+@mcp.tool()
+async def set_widget_config(widget_id: int, group: str, key: str, value: str,
+                            dry_run: bool = True) -> dict:
+    """Set one widget option, e.g. a digital clock's group='Appearance' key='showSeconds'
+    value='Always'. Read the current keys with get_widget_config first. Needs the
+    'dangerous' tier; dry_run=True by default. Snapshotted; undo_last restores."""
+    return await panels.set_widget_config(widget_id, group, key, value, dry_run)
 
 
 @mcp.tool()

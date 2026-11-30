@@ -13,6 +13,7 @@ import subprocess
 from pathlib import Path
 
 from .. import policy, snapshots
+from . import panels
 from .settings import get_setting
 
 # Files plasma-apply-lookandfeel + kdec's install.sh can write. The kdedefaults/ layer is
@@ -21,7 +22,7 @@ from .settings import get_setting
 _RC = ["kdeglobals", "kwinrc", "plasmarc", "kcminputrc", "ksplashrc"]
 THEME_FILES = _RC + ["konsolerc", "kscreenlockerrc", "breezerc"] + \
     [f"kdedefaults/{f}" for f in _RC + ["package"]]
-LAYOUT_FILES = ["plasma-org.kde.plasma.desktop-appletsrc", "plasmashellrc"]
+LAYOUT_FILES = panels.LAYOUT_FILES
 
 
 def _kdec() -> str:
@@ -95,11 +96,16 @@ def apply_theme(spec: str, layout: bool = False, dry_run: bool = True) -> str:
                 f"would run:\n{script}\n\nCall again with dry_run=false to apply.")
     cur = current_theme()
     files = THEME_FILES + (LAYOUT_FILES if layout else [])
+    reapply = _reapply_commands(cur)
     after = [["qdbus6", "org.kde.KWin", "/KWin", "reconfigure"]]
     if layout:
-        after.append(["systemctl", "--user", "restart", "plasma-plasmashell.service"])
+        # plasmashell writes its in-memory layout back on exit: stop it BEFORE the files are
+        # restored, start it after, or the restored panels get overwritten.
+        stop, start = panels.undo_commands()
+        reapply += stop
+        after += start
     snap = snapshots.take(files, f"apply_theme {Path(spec).name}{' +layout' if layout else ''}",
-                          reapply=_reapply_commands(cur), after=after)
+                          reapply=reapply, after=after)
     out = _run("apply", spec, *extra)
     return (f"applied {Path(spec).name} (snapshot {snap.name}; previous theme {cur}; "
             f"undo_last reverts{' and restarts plasmashell' if layout else ''})\n\n{out}")
