@@ -32,7 +32,7 @@ Notifications (tools/notifications.py): notify, close_notification, notification
 Inhibited property + plasmanotifyrc [DoNotDisturb] Until), watch_notifications (D-Bus BecomeMonitor on
 Notify calls; handler must return True so the monitor connection never replies). watch needs the
 'private' tier (off by default). Verified live 2026-11-23.
-v1 feature set DONE. RELEASED v0.1.0 on PyPI + GitHub 2026-11-29. Release = bump version in pyproject.toml AND
+v1 feature set DONE. RELEASED v0.1.0 on PyPI + GitHub 2026-11-29. Release = bump version in pyproject.toml, server.json AND
 __init__.py, push tag vX.Y.Z; .github/workflows/release.yml publishes via PyPI trusted publishing (env `pypi`),
 then to the MCP registry as io.github.RJCogburn/plasma-mcp (OIDC; README must keep the mcp-name comment).
 Next candidates: event streaming.
