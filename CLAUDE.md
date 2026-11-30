@@ -60,7 +60,7 @@ Shortcuts (tools/shortcuts.py, qtkeys.py, shortcut_restore.py): kglobalaccel D-B
 takes a(ai) = [[[code]], ...] (struct holding an int array). qtkeys.py is GENERATED from Qt via
 `/usr/bin/python3 scripts/gen_qtkeys.py` (system python has PyQt6; the venv shadows python3). Undo = reapply cmd
 re-sets old keys over D-Bus, then file copy. list/set/undo/invoke verified live 2026-11-29 (unbound kwin
-'Decrease Opacity' + Meta+Ctrl+Alt+Shift+F12; launcher open/close confirmed via KWin window diff).
+'Decrease Opacity' + Meta+Ctrl+Alt+Shift+F12; launcher open/close confirmed via KWin window diff). Released 0.5.0.
 LATER: power/battery events (UPower, system bus), GNOME backend.
 
 ## Run
