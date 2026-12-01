@@ -397,7 +397,7 @@ dev = [
 requires-dist = [
     { name = "build", marker = "extra == 'dev'", specifier = ">=1.2" },
     { name = "dbus-next", specifier = ">=0.2.3" },
-    { name = "mcp", specifier = ">=2,<3" },
+    { name = "mcp", specifier = ">=2.3,<3" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
 ]
 provides-extras = ["dev"]

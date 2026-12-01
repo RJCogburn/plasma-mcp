@@ -10,6 +10,7 @@ from mcp.server.mcpserver import MCPServer
 
 from . import __version__, events, policy
 from .desktop import DESKTOP, GNOME, KDE
+from .push import Push
 from .gnome import clipboard as gnome_clipboard
 from .gnome import gsettings as gnome_settings
 from .gnome import shortcuts as gnome_shortcuts
@@ -24,10 +25,12 @@ async def _lifespan(_server):
     try:
         yield {}
     finally:
+        PUSH.close()
         await events.HUB.close()  # unload the KWin event script, drop D-Bus matches
 
 
 mcp = MCPServer("plasma", version=__version__, lifespan=_lifespan)
+PUSH = Push(mcp)  # plasma://events/<kind> resources + subscription notifications
 
 
 def tool(*desktops: str, name: str | None = None):

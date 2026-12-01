@@ -6,7 +6,7 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
-dependencies = ["mcp>=2,<3", "dbus-next>=0.2.3"]
+dependencies = ["mcp>=2.3,<3", "dbus-next>=0.2.3"]
 authors = [{ name = "RJCogburn" }]
 keywords = ["mcp", "kde", "plasma", "gnome", "dbus", "desktop", "ai-agents"]
 classifiers = [

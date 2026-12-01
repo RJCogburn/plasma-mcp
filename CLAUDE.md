@@ -49,7 +49,7 @@ panel isn't laid out (all widgets at 0) -> retry. plasmashellrc panel settings f
 also capture live panel settings; undo = stop plasmashell, copy files, start, panel_restore re-applies.
 Removing a panel leaves [PlasmaViews][Panel N] in plasmashellrc (normal Plasma behaviour).
 Live panel tests: throwaway panel only, back up appletsrc+plasmashellrc first, delete your test snapshots after.
-Released 0.3.0 (panels) 2026-11-29. Next candidates: maybe MCP push (resource subscriptions) once clients use it; move_widget via restart.
+Released 0.3.0 (panels) 2026-11-29. Next candidate: move_widget via restart.
 Clipboard (tools/clipboard.py): Klipper D-Bus. get_clipboard/clipboard_history = private tier, set_clipboard =
 write + dry_run (no snapshot; old contents stay in Klipper history; Klipper can't delete one history item).
 Events kind `clipboard` (private): clipboardHistoryUpdated has no payload -> read text, emit only on change.
@@ -93,6 +93,13 @@ everything (cancellable too); no sync file I/O (policy file read async per clipb
 use the *Async form + return_dbus_error (throwing logs a stack trace = log spam); description must declare
 clipboard access. Upload = web form only (gnome-extensions has no upload cmd), zip = metadata.json + extension.js
 (`gnome-extensions pack` in the VM). Re-test after changes: pack, `gnome-extensions install --force`, restart gdm.
+
+MCP push (push.py): resources plasma://events/<kind> (one per available kind); Hub.listeners -> Push._on_event
+coalesces per kind per loop tick -> MCPServer._subscriptions bus (subscriptions/listen, 2026-07-28) + legacy
+resources/subscribe sessions. Our own listen handler wraps ListenHandler to start kinds first. LESSONS: the SDK
+gives each request a NEW ServerSession -> key legacy subs by ctx.session._connection; the stdio client passes a
+minimal env (no XDG_CURRENT_DESKTOP -> desktop 'other') unless env=dict(os.environ); kwriteconfig6 with an
+unchanged value emits no ConfigChanged. Verified live 2026-12-01 on KDE over stdio (both protocol styles).
 
 ## Run
     uv sync --extra dev && uv run pytest

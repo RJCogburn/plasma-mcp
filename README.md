@@ -206,6 +206,18 @@ media, then tell me when a new window opens". Events are kept until they're read
 nothing is lost between calls. The buffer holds the last 1000, and `poll_events` reports
 `missed` if older ones were dropped.
 
+#### Push: event resources
+
+For clients that support MCP resource subscriptions, each kind is also a resource,
+`plasma://events/<kind>` (for example `plasma://events/windows`). Subscribing to one starts
+that kind, like `subscribe_events`, and needs the same tier. The client is then notified
+whenever new events of that kind arrive, with no polling. Reading the resource returns the
+last 50 events of the kind plus the current `cursor`, which also works with `poll_events`.
+
+Both subscription styles are supported: `subscriptions/listen` streams (MCP 2026-07-28) and
+`resources/subscribe` (earlier protocol versions). A burst of events produces one
+notification, not one per event.
+
 ## GNOME
 
 On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 26 tools. Media,
@@ -348,9 +360,10 @@ Two KDE details matter here:
 - **Clipboard is text only.** Images and rich formatting aren't read, and `set_clipboard`
   puts plain text. Clearing the clipboard or its history isn't supported (it can't be
   undone).
-- **Events are polled, not pushed.** Agents call `poll_events` (with `wait_seconds` to
-  block until something happens); MCP clients don't yet act on server-pushed events.
-  KWin reports `window_focused` for a new window just before `window_opened`.
+- **Pushed events depend on the client.** The `plasma://events/<kind>` resources notify
+  subscribers, but many MCP clients don't subscribe to resources or show the updates to the
+  agent yet. `poll_events` (with `wait_seconds` to block until something happens) works
+  everywhere. KWin reports `window_focused` for a new window just before `window_opened`.
 - **Do Not Disturb.** While it is on, only `critical` notifications pop up. plasma-mcp never
   changes your Do Not Disturb setting.
 

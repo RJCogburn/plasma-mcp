@@ -143,6 +143,7 @@ class Hub:
         self.sysbus: MessageBus | None = None   # system bus, for the power kind
         self._power: dict = {}                 # on_battery, lid_closed, profile
         self._batteries: dict[str, dict] = {}  # UPower device path -> raw device properties
+        self.listeners: list = []              # called with the kind on every emit (push.py)
 
     # -- buffer ---------------------------------------------------------------------------
     def emit(self, kind: str, type: str, **data) -> None:
@@ -152,6 +153,8 @@ class Hub:
         if self._new is not None:
             self._new.set()
             self._new = None
+        for listener in self.listeners:
+            listener(kind)
 
     async def poll(self, cursor: int = 0, wait: float = 0.0, max_count: int = 50,
                    kinds: list[str] | None = None, allowed: set[str] | None = None) -> dict:
