@@ -111,6 +111,18 @@ Claude Code plugin: .claude-plugin/marketplace.json -> ./plugin (plugin.json + .
 match their own shell's command line -> use `pgrep -x qemu-system-x86`; `claude plugin init` writes to
 ~/.claude/skills (auto-loads!) -> never scaffold there.
 
+Screenshots (tools/screenshot.py; tool `screenshot`, all desktops): portal Screenshot + Request.Response; interactive
+= read tier (dialog per shot), non-interactive = private tier (portal remembers a one-time grant: KDE stores it in
+the permission store under the *calling app id*, here com.microsoft.VSCode). File moved from ~/Pictures to
+~/.cache/plasma-mcp/screenshots (keep 20); Pillow crops/scales (new dependency). Crop = logical window geometry ->
+image via bounding box of screens (KDE kwin `workspace.screens`, GNOME Mutter DisplayConfig GetCurrentState);
+KWin renders the whole workspace at the max scale, so one ratio works (verified 1x + 1.25x). LESSONS: while a
+portal consent dialog is open, xdg-desktop-portal 1.22 answers NOBODY (not even Introspect) and GNOME replies to
+the Screenshot call only after consent -> time out the call itself and cap Request.Close at 2 s. Stray
+xdg-desktop-portal-kde copies can pile up (killed 21 on 2026-12-01). VM: pre-grant with PermissionStore
+SetPermission screenshot true screenshot "" ['yes']; a shell consent dialog survives portal restarts (restart gdm).
+Verified live 2026-12-01: KDE full/crop/interactive, GNOME VM full/crop/timeout.
+
 ## Run
     uv sync --extra dev && uv run pytest
     claude mcp add plasma -- uv --directory ~/Desktop/Dev/plasma-mcp run plasma-mcp

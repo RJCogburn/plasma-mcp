@@ -134,6 +134,28 @@ The tier column refers to the permission tiers described [below](#permissions).
 
 Apps work on every desktop (KDE launches through `kstart`, others through `gio launch`).
 
+### Screenshots
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `screenshot` | read (`interactive=false`: **private**) | Capture the screen through xdg-desktop-portal and return it as an image. `window_id` crops to one window. |
+
+Screenshots only go through the desktop's screenshot portal, never a direct compositor
+grab, so you stay in control:
+
+- `interactive=true` opens the portal's dialog for every shot; you pick the area and
+  confirm. Needs only the `read` tier.
+- `interactive=false` (the default) captures the whole desktop without a dialog, but only
+  after you have allowed screenshots once in the portal's permission prompt (KDE remembers
+  it per app; on GNOME it's under Settings → Apps → Screenshots). It also needs the
+  `private` tier, because it sees every window on screen.
+- `window_id` (KDE and GNOME) crops to that window's frame. Focus the window first, or
+  other windows may cover it.
+
+The agent gets a copy scaled to `max_size` pixels on the longest edge (default 1568, PNG or
+JPEG). The full-resolution file stays in `~/.cache/plasma-mcp/screenshots/` (the newest 20
+are kept) and its path is in the result.
+
 ### Theming (needs KDE Customizer)
 
 | Tool | Tier | What it does |
@@ -244,8 +266,9 @@ notification, not one per event.
 
 ## GNOME
 
-On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 31 tools. Media,
-notifications (Do Not Disturb = GNOME's notification banners off), power, apps, events and
+On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 32 tools. Media,
+notifications (Do Not Disturb = GNOME's notification banners off), power, apps, screenshots,
+events and
 `undo_last` work as on KDE. These tools have GNOME versions:
 
 | Tool | Tier | What it does |
@@ -302,10 +325,10 @@ Tools are grouped into tiers. You choose which tiers are enabled in
 
 ```toml
 [tiers]
-read = true        # default: on
+read = true        # default: on  (includes screenshots you approve in a dialog)
 write = true       # default: on  (settings, themes, windows, clipboard, launching apps)
 dangerous = false  # default: off (panels and widgets, invoking shortcuts, closing windows)
-private = false    # default: off (reading other apps' notifications and the clipboard)
+private = false    # default: off (other apps' notifications, the clipboard, dialog-free screenshots)
 ```
 
 When a tool's tier is off, the call fails with an error that names the tier and this file.
@@ -356,6 +379,9 @@ Two KDE details matter here:
 - **Panels and widgets**: plasmashell's desktop scripting API
   (`org.kde.PlasmaShell.evaluateScript`). Tool arguments are passed to the script as a JSON
   value, never spliced into its code. See `plasma_mcp/shell.py`.
+- **Screenshots**: `org.freedesktop.portal.Screenshot`. The image comes back as a file
+  URI in the request's `Response` signal; Pillow crops and scales it. Window crops map
+  KWin's (or Mutter's) logical window geometry onto the image, which spans all screens.
 - **Events**: one shared D-Bus connection with signal matches for desktops, screen lock,
   KConfig changes and MPRIS, plus a monitor connection for notifications. Window events
   come from a long-running KWin script (`plasma_mcp_events`) that calls back over D-Bus.
@@ -369,8 +395,12 @@ Two KDE details matter here:
   missing.
 - **No synthetic keyboard or mouse input.** On Wayland that needs ydotool, libei or the
   RemoteDesktop portal, and it is out of scope for now.
-- **No screenshots yet.** When they come, they will go through xdg-desktop-portal so you
-  approve each one.
+- **An unanswered screenshot dialog blocks the portal.** While a portal consent dialog is
+  open, xdg-desktop-portal answers no other app. `screenshot` gives up after 120 s and
+  closes its request; if the portal stays stuck, run
+  `systemctl --user restart xdg-desktop-portal`.
+- **Window crops on mixed-scale screens** are verified on KDE (1× and 1.25× side by side)
+  but not yet on GNOME.
 - **Window geometry updates asynchronously.** After `tile_window`, call `list_windows`
   again about half a second later to see the new size.
 - **Fixed-size dialogs** ignore tile and maximize.

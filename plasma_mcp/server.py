@@ -6,7 +6,9 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
-from mcp.server.mcpserver import MCPServer
+from typing import Literal
+
+from mcp.server.mcpserver import Image, MCPServer
 
 from . import __version__, events, policy
 from .desktop import DESKTOP, GNOME, KDE
@@ -16,6 +18,7 @@ from .gnome import gsettings as gnome_settings
 from .gnome import shortcuts as gnome_shortcuts
 from .gnome import theme as gnome_theme
 from .gnome import windows as gnome_windows
+from .tools import screenshot as shots
 from .tools import (apps, clipboard, media, notifications, panels, power, settings, shortcuts,
                     theme, windows)
 
@@ -470,6 +473,23 @@ async def launch_app(app_id: str, dry_run: bool = True) -> dict:
     dry_run (default) only shows what would be launched."""
     lister = _windows().list_windows if DESKTOP in (KDE, GNOME) else None
     return await apps.launch_app(app_id, dry_run=dry_run, list_windows=lister)
+
+
+@tool()
+async def screenshot(window_id: str | None = None, interactive: bool = False, max_size: int = 1568,
+                     format: Literal["png", "jpeg"] = "png") -> list[Image | dict]:
+    """Take a screenshot through xdg-desktop-portal and return it as an image (scaled so the
+    longest edge is at most max_size; the full-resolution file path is in the result).
+    interactive=true opens the portal's dialog so the user picks and approves each shot (read
+    tier). interactive=false captures the whole desktop without a dialog once the user has
+    granted the portal permission; it needs the 'private' tier. window_id (KDE, GNOME; with
+    interactive=false) crops to that window, which should be active so nothing covers it."""
+    kde_gnome = DESKTOP in (KDE, GNOME)
+    data, info = await shots.screenshot(
+        window_id, interactive, max_size, format,
+        list_windows=_windows().list_windows if kde_gnome else None,
+        screens=_windows().screens if kde_gnome else None)
+    return [Image(data=data, format=format), info]
 
 
 @tool(GNOME, name="get_clipboard")

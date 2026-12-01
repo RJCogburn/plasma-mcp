@@ -95,3 +95,44 @@ async def close(window_id: str) -> dict:
     """Like the window's close button: apps with unsaved work can still ask to save."""
     policy.require("dangerous")
     return shape(await shellext.call("CloseWindow", "s", [str(window_id)]), await _names())
+
+
+def logical_monitors(state) -> list[dict]:
+    """org.gnome.Mutter.DisplayConfig.GetCurrentState -> screens in logical coordinates."""
+    _serial, monitors, logical, props = state
+    physical = props.get("layout-mode") is not None and props["layout-mode"].value == 2
+    modes = {}
+    for (connector, *_), mode_list, _mprops in monitors:
+        for mode in mode_list:
+            if mode[6].get("is-current") is not None and mode[6]["is-current"].value:
+                modes[connector] = (mode[1], mode[2])
+    out = []
+    for x, y, scale, transform, _primary, mons, _lprops in logical:
+        connector = mons[0][0] if mons else None
+        if connector not in modes:
+            continue
+        w, h = modes[connector]
+        if transform % 2:  # 90/270 degrees (also flipped variants)
+            w, h = h, w
+        div = 1 if physical else scale
+        out.append({"name": connector, "x": x, "y": y, "width": round(w / div),
+                    "height": round(h / div), "scale": scale})
+    return out
+
+
+async def screens() -> dict:
+    policy.require("read")
+    from dbus_next import Message, MessageType
+    from dbus_next.aio import MessageBus
+
+    bus = await MessageBus().connect()
+    try:
+        reply = await bus.call(Message(destination="org.gnome.Mutter.DisplayConfig",
+                                       path="/org/gnome/Mutter/DisplayConfig",
+                                       interface="org.gnome.Mutter.DisplayConfig",
+                                       member="GetCurrentState"))
+    finally:
+        bus.disconnect()
+    if reply.message_type == MessageType.ERROR:
+        raise RuntimeError(f"Mutter DisplayConfig: {reply.error_name}")
+    return {"screens": logical_monitors(reply.body)}

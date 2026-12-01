@@ -105,3 +105,15 @@ async def close(window_id: str) -> dict:
     return await kwin.run(_with_window(window_id, """
 if (!w.closeable) reply({error: "window can't be closed"});
 else { var info = winInfo(w); w.closeWindow(); reply(info); }"""))
+
+
+async def screens() -> dict:
+    """Screens in logical (window geometry) coordinates."""
+    policy.require("read")
+    return await kwin.run("""
+reply({screens: workspace.screens.map(function (s) {
+  var g = s.geometry;
+  return {name: String(s.name), x: g.x, y: g.y, width: g.width, height: g.height,
+          scale: s.devicePixelRatio};
+})});
+""")
