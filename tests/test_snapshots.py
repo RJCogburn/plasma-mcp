@@ -33,3 +33,17 @@ def test_restore_runs_reapply_before_files_and_after_last(tmp_path, monkeypatch)
     out = snapshots.restore(snapshots.latest())
     assert log.read_text() == "new\nold"     # reapply saw the pre-restore file, after saw the restored one
     assert "(command failed: false)" in out
+
+
+def test_latest_is_newest_within_one_second(tmp_path, monkeypatch):
+    """Two snapshots in the same second: the newer one's ns % 10**6 is smaller here, which the
+    old naming sorted wrong (undo then restored the older change first)."""
+    import json
+
+    from plasma_mcp import snapshots
+    monkeypatch.setattr(snapshots, "STORE", tmp_path / "snaps")
+    ticks = iter([1_700_000_000_000_900_000, 1_700_000_000_001_100_000])
+    monkeypatch.setattr(snapshots.time, "time_ns", lambda: next(ticks))
+    snapshots.take([], "older")
+    snapshots.take([], "newer")
+    assert json.loads((snapshots.latest() / "manifest.json").read_text())["reason"] == "newer"

@@ -219,6 +219,17 @@ apps join within a second. GTK apps are always available. Reading the tree needs
 | `media_status` | read | MPRIS players with playback status and the current track. |
 | `media_play_pause` | write | Toggle play/pause on a player. |
 
+### Audio
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `list_audio` | read | Outputs (speakers, headphones, HDMI) and inputs (microphones) with volume, mute and the default, plus the apps playing or recording. |
+| `set_volume` | write | Volume (0–100 %) and/or mute for a device (`default-output`, `default-input`, a name or part of its description) or an app's stream (its id or app name). **Dry run by default.** |
+| `set_default_audio` | write | Make a device the default output or input. **Dry run by default.** |
+
+Works on every desktop with PipeWire (or PulseAudio) through `pactl`. Volume never goes
+above 100 %. Undo restores the exact previous per-channel levels, mute state or default.
+
 ### Power
 
 | Tool | Tier | What it does |
@@ -304,9 +315,9 @@ notification, not one per event.
 
 ## GNOME
 
-On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 37 tools. Media,
+On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 40 tools. Media,
 notifications (Do Not Disturb = GNOME's notification banners off), power, apps, screenshots,
-the accessibility tree, displays (no brightness), events and
+the accessibility tree, displays (no brightness), audio, events and
 `undo_last` work as on KDE. These tools have GNOME versions:
 
 | Tool | Tier | What it does |
@@ -364,7 +375,7 @@ Tools are grouped into tiers. You choose which tiers are enabled in
 ```toml
 [tiers]
 read = true        # default: on  (includes screenshots you approve in a dialog)
-write = true       # default: on  (settings, themes, windows, clipboard, launching apps, displays)
+write = true       # default: on  (settings, themes, windows, clipboard, apps, displays, audio)
 dangerous = false  # default: off (panels and widgets, invoking shortcuts, closing windows)
 private = false    # default: off (other apps' notifications, the clipboard, dialog-free
                    #               screenshots, the accessibility tree)
@@ -406,6 +417,7 @@ Two KDE details matter here:
 - **Notifications**: `org.freedesktop.Notifications`. Watching uses a D-Bus monitor
   connection (`BecomeMonitor`) that only matches `Notify` calls.
 - **Media**: MPRIS over the session bus.
+- **Audio**: `pactl` (PipeWire's PulseAudio interface) with JSON output (`-f json`).
 - **Power**: on the system bus. UPower for AC, lid and batteries (including wireless
   peripherals), power-profiles-daemon for the profile, and logind's `PrepareForSleep` /
   `PrepareForShutdown` for suspend, resume and shutdown events.

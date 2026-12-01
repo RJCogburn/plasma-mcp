@@ -17,7 +17,8 @@ def take(files: list[str], reason: str, reapply: list[list[str]] | None = None,
     """Copy `files` (relative to ~/.config). On restore, `reapply` commands run BEFORE the
     files are copied back (so live-reloading tools see a real change and broadcast it),
     `after` commands run once the files are back."""
-    snap = STORE / time.strftime("%Y%m%d-%H%M%S") / f"{time.time_ns() % 10**6:06d}"
+    ns = time.time_ns()  # one clock read: second dir + nanoseconds within it sort in order
+    snap = STORE / time.strftime("%Y%m%d-%H%M%S", time.localtime(ns // 10**9)) / f"{ns % 10**9:09d}"
     snap.mkdir(parents=True)
     manifest = {"reason": reason, "files": {}, "reapply": reapply or [], "after": after or []}
     for name in files:

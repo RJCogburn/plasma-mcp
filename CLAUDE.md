@@ -141,6 +141,14 @@ change deletes its snapshot. Undo = full previous layout (KDE mode ids, GNOME pe
 raise SignatureBodyMismatchError). Verified live 2026-12-01: KDE brightness+undo, 120 Hz timeout-revert and kept+undo
 (user clicked); GNOME VM dialog + shell revert (screenshot confirmed the dialog).
 
+Audio (tools/audio.py; list_audio read, set_volume/set_default_audio write + dry_run, all desktops): `pactl -f json list
+sinks|sources|sink-inputs|source-outputs` (monitor sources dropped via device.class=monitor). Volume capped 0-100 %;
+undo restores RAW per-channel values (percent round-trips lose 1 unit). Streams by id or app name (all matches).
+LESSON (fixed 2026-12-01): snapshot subdirs were named time_ns % 10**6, which doesn't sort within a second -> two changes
+in one second undid oldest-first. Now one clock read: second dir + ns % 10**9. Live: host volume/mute on an idle
+(suspended) sink + undo; default switch + undo only in the GNOME VM with null sinks (`pactl load-module
+module-null-sink`) - never switch the user's default device without asking.
+
 ## Run
     uv sync --extra dev && uv run pytest
     claude mcp add plasma -- uv --directory ~/Desktop/Dev/plasma-mcp run plasma-mcp

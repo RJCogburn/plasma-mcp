@@ -19,7 +19,7 @@ from .gnome import shortcuts as gnome_shortcuts
 from .gnome import theme as gnome_theme
 from .gnome import windows as gnome_windows
 from .gnome import displays as gnome_displays
-from .tools import a11y, displays
+from .tools import a11y, audio, displays
 from .tools import screenshot as shots
 from .tools import (apps, clipboard, media, notifications, panels, power, settings, shortcuts,
                     theme, windows)
@@ -552,6 +552,31 @@ async def set_display(name: str, mode: str | None = None, scale: float | None = 
     reverted or timeout). Undoable with undo_last. dry_run (default) only shows the change."""
     return await _displays().set_display(name, mode, scale, rotation, position, enabled, primary,
                                          brightness, dry_run)
+
+
+@tool()
+async def list_audio() -> dict:
+    """Audio outputs (speakers, headphones, HDMI) and inputs (microphones) with volume (%),
+    mute and which is the default, plus the apps currently playing or recording."""
+    return await audio.list_audio()
+
+
+@tool()
+async def set_volume(device: str | None = None, stream: str | None = None,
+                     volume: int | None = None, muted: bool | None = None,
+                     dry_run: bool = True) -> dict:
+    """Set volume (0-100 %) and/or mute for a device ("default-output", "default-input", a
+    device name, or part of its description from list_audio) or for an app's playing stream
+    (`stream`: its id or app name, e.g. "Firefox"). Undoable. dry_run (default) only shows
+    the current level."""
+    return await audio.set_volume(device, stream, volume, muted, dry_run)
+
+
+@tool()
+async def set_default_audio(device: str, dry_run: bool = True) -> dict:
+    """Make a device (name or part of its description) the default output or input. Apps
+    following the default move to it. Undoable. dry_run (default) only shows the change."""
+    return await audio.set_default(device, dry_run)
 
 
 @tool(GNOME, name="get_clipboard")
