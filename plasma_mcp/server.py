@@ -18,7 +18,8 @@ from .gnome import gsettings as gnome_settings
 from .gnome import shortcuts as gnome_shortcuts
 from .gnome import theme as gnome_theme
 from .gnome import windows as gnome_windows
-from .tools import a11y
+from .gnome import displays as gnome_displays
+from .tools import a11y, displays
 from .tools import screenshot as shots
 from .tools import (apps, clipboard, media, notifications, panels, power, settings, shortcuts,
                     theme, windows)
@@ -524,6 +525,33 @@ async def accessibility_tree(window_id: str, query: str | None = None, max_nodes
         raise ValueError(f"no window with id {window_id}")
     return await a11y.accessibility_tree(win, query, max_nodes=max_nodes,
                                          include_hidden=include_hidden)
+
+
+def _displays():
+    return gnome_displays if DESKTOP == GNOME else displays
+
+
+@tool(KDE, GNOME)
+async def list_displays() -> dict:
+    """Connected monitors: name, enabled, primary, current mode (e.g. "3840x2160@60"),
+    refresh rate, scale, rotation, logical geometry (the coordinates windows use), available
+    modes, and on KDE brightness (0-100, SDR screens with DDC/CI) and HDR."""
+    return await _displays().list_displays()
+
+
+@tool(KDE, GNOME)
+async def set_display(name: str, mode: str | None = None, scale: float | None = None,
+                      rotation: Literal["normal", "left", "right", "inverted"] | None = None,
+                      position: list[int] | None = None, enabled: bool | None = None,
+                      primary: bool | None = None, brightness: int | None = None,
+                      dry_run: bool = True) -> dict:
+    """Change one monitor: mode ("1920x1080@60", "1920x1080" = highest refresh, or
+    "preferred"), scale, rotation, position [x, y] in logical pixels, enabled, primary, or
+    brightness 0-100 (KDE only). Layout changes ask the user on screen to keep them and
+    revert after 20 s otherwise; the call waits for the answer (`confirmation`: kept,
+    reverted or timeout). Undoable with undo_last. dry_run (default) only shows the change."""
+    return await _displays().set_display(name, mode, scale, rotation, position, enabled, primary,
+                                         brightness, dry_run)
 
 
 @tool(GNOME, name="get_clipboard")

@@ -156,6 +156,26 @@ The agent gets a copy scaled to `max_size` pixels on the longest edge (default 1
 JPEG). The full-resolution file stays in `~/.cache/plasma-mcp/screenshots/` (the newest 20
 are kept) and its path is in the result.
 
+### Displays
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `list_displays` | read | Connected monitors: mode (e.g. `3840x2160@60`), refresh rate, scale, rotation, position and logical size, primary, available modes; on KDE also brightness and HDR. |
+| `set_display` | write | Change a monitor's mode, scale, rotation, position, enabled state, primary, or brightness (KDE). **Dry run by default**; undoable. |
+
+A wrong mode can leave a screen black, and the agent can't see that, so layout changes ask
+**you** to confirm:
+
+- **KDE**: a notification asks "Keep these display settings?" with Keep and Revert
+  buttons. Unless you click Keep within 20 s, the previous layout comes back.
+- **GNOME**: GNOME Shell shows its own "Keep these display settings?" dialog and reverts
+  after 20 s.
+
+`set_display` waits for the answer and returns `confirmation`: `kept`, `reverted` or
+`timeout`. Brightness changes don't ask. `undo_last` restores the whole previous layout
+(on GNOME the Shell asks you to keep the restored one too). `set_display` refuses to turn
+off the last enabled display.
+
 ### Accessibility tree
 
 | Tool | Tier | What it does |
@@ -284,9 +304,9 @@ notification, not one per event.
 
 ## GNOME
 
-On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 35 tools. Media,
+On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 37 tools. Media,
 notifications (Do Not Disturb = GNOME's notification banners off), power, apps, screenshots,
-the accessibility tree, events and
+the accessibility tree, displays (no brightness), events and
 `undo_last` work as on KDE. These tools have GNOME versions:
 
 | Tool | Tier | What it does |
@@ -344,7 +364,7 @@ Tools are grouped into tiers. You choose which tiers are enabled in
 ```toml
 [tiers]
 read = true        # default: on  (includes screenshots you approve in a dialog)
-write = true       # default: on  (settings, themes, windows, clipboard, launching apps)
+write = true       # default: on  (settings, themes, windows, clipboard, launching apps, displays)
 dangerous = false  # default: off (panels and widgets, invoking shortcuts, closing windows)
 private = false    # default: off (other apps' notifications, the clipboard, dialog-free
                    #               screenshots, the accessibility tree)
@@ -401,6 +421,10 @@ Two KDE details matter here:
 - **Screenshots**: `org.freedesktop.portal.Screenshot`. The image comes back as a file
   URI in the request's `Response` signal; Pillow crops and scales it. Window crops map
   KWin's (or Mutter's) logical window geometry onto the image, which spans all screens.
+- **Displays**: `kscreen-doctor` on KDE (`-j` to read, `output.<name>.<setting>` to apply,
+  atomically) and `org.gnome.Mutter.DisplayConfig` (`GetCurrentState` /
+  `ApplyMonitorsConfig`, persistent) on GNOME. Undo re-applies the complete previous
+  layout through `plasma_mcp/display_restore.py`.
 - **Accessibility tree**: the AT-SPI bus (address from `org.a11y.Bus.GetAddress`). A
   window is matched to its accessible frame by process id (KWin or the Shell extension),
   then by title. Each element's details are read in parallel with a per-call timeout, so a

@@ -132,6 +132,15 @@ mirrors gsettings toolkit-accessibility. LESSON: the host's at-spi socket file w
 2026-11-29 -> connection refused) -> `systemctl --user restart at-spi-dbus-bus`. Verified live 2026-12-01: KDE
 (kcalc, kdialog text) + GNOME VM (Calculator), set/undo on both.
 
+Displays (tools/displays.py KDE kscreen-doctor, gnome/displays.py Mutter DisplayConfig, display_restore.py; list_displays
+read, set_display write + dry_run): layout changes need the USER's confirmation: KDE = our critical notification with
+Keep/Revert actions (ActionInvoked/NotificationClosed, 20 s, revert unless 'keep'); GNOME = ApplyMonitorsConfig method 2
+(persistent) makes the Shell show its own keep/revert dialog; we poll state ~23 s to report kept/reverted. A reverted
+change deletes its snapshot. Undo = full previous layout (KDE mode ids, GNOME per-connector dict). kscreen rotation ints
+1/2/4/8 = none/left/inverted/right; brightness 0-100 only on SDR+DDC screens. dbus-next needs structs as LISTS (tuples
+raise SignatureBodyMismatchError). Verified live 2026-12-01: KDE brightness+undo, 120 Hz timeout-revert and kept+undo
+(user clicked); GNOME VM dialog + shell revert (screenshot confirmed the dialog).
+
 ## Run
     uv sync --extra dev && uv run pytest
     claude mcp add plasma -- uv --directory ~/Desktop/Dev/plasma-mcp run plasma-mcp
