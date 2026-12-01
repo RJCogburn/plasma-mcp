@@ -14,6 +14,10 @@ INSTALL_HINT = ("the plasma-mcp GNOME Shell extension isn't running: run `plasma
                 "install-gnome-extension`, then log out and back in")
 
 
+UPDATE_HINT = ("the running plasma-mcp GNOME Shell extension is older than this plasma-mcp: run "
+               "`plasma-mcp install-gnome-extension`, then log out and back in")
+
+
 class ExtensionError(RuntimeError):
     pass
 
@@ -32,6 +36,8 @@ async def call(member: str, signature: str = "", body=None, bus: MessageBus | No
         if r.error_name in ("org.freedesktop.DBus.Error.ServiceUnknown",
                             "org.freedesktop.DBus.Error.NameHasNoOwner"):
             raise ExtensionError(INSTALL_HINT)
+        if r.error_name == "org.freedesktop.DBus.Error.UnknownMethod":
+            raise ExtensionError(UPDATE_HINT)
         msg = str(r.body[0]) if r.body else r.error_name
         raise ExtensionError(msg.removeprefix("Error: "))
     if not r.body:

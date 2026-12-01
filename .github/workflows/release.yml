@@ -17,14 +17,15 @@ jobs:
       - run: uv build
       - name: Classifiers are valid on PyPI
         run: uvx --with trove-classifiers python -c "import tomllib, trove_classifiers as t; bad = [c for c in tomllib.load(open('pyproject.toml', 'rb'))['project']['classifiers'] if c not in t.classifiers]; assert not bad, bad"
-      - name: Versions agree (pyproject, __init__, server.json, tag)
+      - name: Versions agree (pyproject, __init__, server.json, plugin.json, tag)
         run: |
           uv run python - <<'EOF'
           import json, os, tomllib, plasma_mcp
           s = json.load(open("server.json"))
           vs = {"pyproject": tomllib.load(open("pyproject.toml", "rb"))["project"]["version"],
                 "__init__": plasma_mcp.__version__, "server.json": s["version"],
-                "server.json package": s["packages"][0]["version"]}
+                "server.json package": s["packages"][0]["version"],
+                "plugin.json": json.load(open("plugin/.claude-plugin/plugin.json"))["version"]}
           if os.environ["GITHUB_REF"].startswith("refs/tags/v"):
               vs["tag"] = os.environ["GITHUB_REF_NAME"][1:]
           assert len(set(vs.values())) == 1, vs

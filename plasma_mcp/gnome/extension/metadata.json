@@ -1,7 +1,7 @@
 {
   "uuid": "plasma-mcp@rjcogburn.github.io",
   "name": "plasma-mcp bridge",
-  "description": "Companion extension for plasma-mcp, an MCP server that lets AI agents control the desktop. It lets plasma-mcp list, focus, move and tile windows over D-Bus (org.plasmamcp.Shell).\n\nClipboard access: plasma-mcp can set the clipboard, and can read it only if you enable the 'private' tier (private = true under [tiers] in ~/.config/plasma-mcp.toml). Change signals never include clipboard text.\n\nRequires plasma-mcp: https://github.com/RJCogburn/plasma-mcp",
+  "description": "Companion extension for plasma-mcp, an MCP server that lets AI agents control the desktop. It lets plasma-mcp list, focus, move, tile, resize, minimize and close windows over D-Bus (org.plasmamcp.Shell).\n\nClipboard access: plasma-mcp can set the clipboard, and can read it only if you enable the 'private' tier (private = true under [tiers] in ~/.config/plasma-mcp.toml). Change signals never include clipboard text.\n\nRequires plasma-mcp: https://github.com/RJCogburn/plasma-mcp",
   "shell-version": [
     "45",
     "46",
@@ -11,5 +11,5 @@
     "50"
   ],
   "url": "https://github.com/RJCogburn/plasma-mcp",
-  "version-name": "1"
+  "version-name": "2"
 }

@@ -1,0 +1,14 @@
+{
+  "name": "plasma-mcp",
+  "description": "Structured control of KDE Plasma 6 and GNOME desktops for Claude Code, over D-Bus and KConfig instead of screenshots and simulated clicks",
+  "owner": {
+    "name": "RJCogburn"
+  },
+  "plugins": [
+    {
+      "name": "plasma-mcp",
+      "source": "./plugin",
+      "description": "Settings, themes, windows, apps, shortcuts, panels, clipboard, notifications, media, power and live events on KDE Plasma 6 and GNOME, with dry runs and undo"
+    }
+  ]
+}

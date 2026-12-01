@@ -14,7 +14,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const BUS_NAME = 'org.plasmamcp.Shell';
 const OBJ_PATH = '/org/plasmamcp/Shell';
-const API_VERSION = '1';
+const API_VERSION = '2';
 const IFACE = `
 <node>
   <interface name="org.plasmamcp.Shell">
@@ -30,6 +30,19 @@ const IFACE = `
     <method name="TileWindow">
       <arg type="s" name="id" direction="in"/><arg type="s" name="mode" direction="in"/>
       <arg type="s" direction="out"/>
+    </method>
+    <method name="MinimizeWindow">
+      <arg type="s" name="id" direction="in"/><arg type="b" name="minimized" direction="in"/>
+      <arg type="s" direction="out"/>
+    </method>
+    <method name="MoveResizeWindow">
+      <arg type="s" name="id" direction="in"/>
+      <arg type="i" name="x" direction="in"/><arg type="i" name="y" direction="in"/>
+      <arg type="i" name="width" direction="in"/><arg type="i" name="height" direction="in"/>
+      <arg type="s" direction="out"/>
+    </method>
+    <method name="CloseWindow">
+      <arg type="s" name="id" direction="in"/><arg type="s" direction="out"/>
     </method>
     <method name="GetClipboard"><arg type="s" direction="out"/></method>
     <method name="SetClipboard"><arg type="s" name="text" direction="in"/></method>
@@ -271,6 +284,43 @@ class Bridge {
 
     TileWindowAsync([id, mode], invocation) {
         reply(invocation, () => tile(findWindow(id), mode));
+    }
+
+    MinimizeWindowAsync([id, minimized], invocation) {
+        reply(invocation, () => {
+            const w = findWindow(id);
+            if (minimized)
+                w.minimize();
+            else
+                w.unminimize();
+            return info(w);
+        });
+    }
+
+    MoveResizeWindowAsync([id, x, y, width, height], invocation) {
+        reply(invocation, () => {
+            const w = findWindow(id);
+            if (!w.allows_move() || !w.allows_resize())
+                throw new Error("window can't be moved or resized");
+            if (isMaximized(w))
+                unmaximize(w);
+            if (w.minimized)
+                w.unminimize();
+            w.move_resize_frame(true, x, y, width, height);
+            return info(w);
+        });
+    }
+
+    // Like the window's close button: apps with unsaved work can still ask to save.
+    CloseWindowAsync([id], invocation) {
+        reply(invocation, () => {
+            const w = findWindow(id);
+            if (!w.can_close())
+                throw new Error("window can't be closed");
+            const before = info(w);
+            w.delete(global.get_current_time());
+            return before;
+        });
     }
 
     GetClipboardAsync(_params, invocation) {

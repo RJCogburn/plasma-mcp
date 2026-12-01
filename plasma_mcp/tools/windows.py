@@ -64,3 +64,44 @@ async def tile(window_id: str, mode: str) -> dict:
 workspace.activeWindow = w;
 {TILE_JS[mode]}
 reply(winInfo(w));"""))
+
+
+async def set_minimized(window_id: str, minimized: bool) -> dict:
+    policy.require("write")
+    return await kwin.run(_with_window(window_id, f"""
+w.minimized = {json.dumps(bool(minimized))};
+reply(winInfo(w));"""))
+
+
+def check_geometry(x: int, y: int, width: int, height: int) -> None:
+    if width < 50 or height < 50:
+        raise ValueError("width and height must be at least 50 pixels")
+
+
+async def move_resize(window_id: str, x: int, y: int, width: int, height: int) -> dict:
+    """Unmaximizes first; KWin clamps to the window's size limits."""
+    policy.require("write")
+    check_geometry(x, y, width, height)
+    g = json.dumps({"x": int(x), "y": int(y), "width": int(width), "height": int(height)})
+    return await kwin.run(_with_window(window_id, f"""
+if (!w.moveable || !w.resizeable) reply({{error: "window can't be moved or resized"}});
+else {{
+  w.setMaximize(false, false);
+  if (w.minimized) w.minimized = false;
+  var g = {g};
+  w.frameGeometry = {{x: g.x, y: g.y, width: g.width, height: g.height}};
+  reply(winInfo(w));
+}}"""))
+
+
+async def describe(window_id: str) -> dict:
+    return await kwin.run(_with_window(window_id, "reply(winInfo(w));"))
+
+
+async def close(window_id: str) -> dict:
+    """Politely asks the window to close, like its close button: apps with unsaved work can
+    still ask to save."""
+    policy.require("dangerous")
+    return await kwin.run(_with_window(window_id, """
+if (!w.closeable) reply({error: "window can't be closed"});
+else { var info = winInfo(w); w.closeWindow(); reply(info); }"""))

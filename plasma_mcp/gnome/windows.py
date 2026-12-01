@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 
 from .. import policy
+from ..tools.windows import check_geometry
 from . import gsettings as gs
 from . import shellext
 
@@ -66,3 +67,31 @@ async def tile(window_id: str, mode: str) -> dict:
     if mode not in TILE_MODES:
         raise ValueError(f"mode must be one of {sorted(TILE_MODES)}")
     return shape(await shellext.call("TileWindow", "ss", [str(window_id), mode]), await _names())
+
+
+async def set_minimized(window_id: str, minimized: bool) -> dict:
+    policy.require("write")
+    return shape(await shellext.call("MinimizeWindow", "sb", [str(window_id), bool(minimized)]),
+                 await _names())
+
+
+async def move_resize(window_id: str, x: int, y: int, width: int, height: int) -> dict:
+    policy.require("write")
+    check_geometry(x, y, width, height)
+    return shape(await shellext.call("MoveResizeWindow", "siiii",
+                                     [str(window_id), int(x), int(y), int(width), int(height)]),
+                 await _names())
+
+
+async def describe(window_id: str) -> dict:
+    ws = (await list_windows())["windows"]
+    for w in ws:
+        if w["id"] == str(window_id):
+            return w
+    raise ValueError(f"no window with id {window_id}")
+
+
+async def close(window_id: str) -> dict:
+    """Like the window's close button: apps with unsaved work can still ask to save."""
+    policy.require("dangerous")
+    return shape(await shellext.call("CloseWindow", "s", [str(window_id)]), await _names())

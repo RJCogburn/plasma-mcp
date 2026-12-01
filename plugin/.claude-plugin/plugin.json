@@ -1,0 +1,22 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "plasma-mcp",
+  "version": "0.9.0",
+  "description": "Settings, themes, windows, apps, shortcuts, panels, clipboard, notifications, media, power and live events on KDE Plasma 6 and GNOME, with dry runs and undo",
+  "author": {
+    "name": "RJCogburn",
+    "url": "https://github.com/RJCogburn"
+  },
+  "homepage": "https://github.com/RJCogburn/plasma-mcp",
+  "repository": "https://github.com/RJCogburn/plasma-mcp",
+  "license": "MIT",
+  "keywords": [
+    "kde",
+    "plasma",
+    "gnome",
+    "linux",
+    "desktop",
+    "dbus",
+    "mcp"
+  ]
+}

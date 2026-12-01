@@ -32,7 +32,7 @@ Notifications (tools/notifications.py): notify, close_notification, notification
 Inhibited property + plasmanotifyrc [DoNotDisturb] Until), watch_notifications (D-Bus BecomeMonitor on
 Notify calls; handler must return True so the monitor connection never replies). watch needs the
 'private' tier (off by default). Verified live 2026-11-23.
-v1 feature set DONE. RELEASED v0.1.0 on PyPI + GitHub 2026-11-29. Release = bump version in pyproject.toml, server.json AND
+v1 feature set DONE. RELEASED v0.1.0 on PyPI + GitHub 2026-11-29. Release = bump version in pyproject.toml, server.json, plugin/.claude-plugin/plugin.json AND
 __init__.py, push tag vX.Y.Z; .github/workflows/release.yml publishes via PyPI trusted publishing (env `pypi`),
 then to the MCP registry as io.github.RJCogburn/plasma-mcp (OIDC; README must keep the mcp-name comment).
 Events (events.py, tools subscribe_events / poll_events / unsubscribe_events): background Hub with a
@@ -100,6 +100,16 @@ resources/subscribe sessions. Our own listen handler wraps ListenHandler to star
 gives each request a NEW ServerSession -> key legacy subs by ctx.session._connection; the stdio client passes a
 minimal env (no XDG_CURRENT_DESKTOP -> desktop 'other') unless env=dict(os.environ); kwriteconfig6 with an
 unchanged value emits no ConfigChanged. Verified live 2026-12-01 on KDE over stdio (both protocol styles).
+
+Apps + window actions (tools/apps.py; windows set_minimized/move_resize/close): list_apps parses XDG .desktop
+entries (user dir masks system, NoDisplay/Hidden/OnlyShowIn/NotShowIn/TryExec); launch_app only launches
+installed ids (KDE `kstart --application`, else `gio launch`, `gtk-launch`), then diffs list_windows for 5 s.
+close_window = dangerous + dry_run (polite close). GNOME extension API 2 adds Minimize/MoveResize/CloseWindow;
+UnknownMethod -> UPDATE_HINT. Verified live 2026-12-01: KDE (KCalc) and GNOME VM (Calculator).
+Claude Code plugin: .claude-plugin/marketplace.json -> ./plugin (plugin.json + .mcp.json `uvx plasma-mcp`);
+`claude plugin validate . --strict`. glama.json claims the Glama listing. LESSONS: `pgrep qemu`/`pkill -f X`
+match their own shell's command line -> use `pgrep -x qemu-system-x86`; `claude plugin init` writes to
+~/.claude/skills (auto-loads!) -> never scaffold there.
 
 ## Run
     uv sync --extra dev && uv run pytest

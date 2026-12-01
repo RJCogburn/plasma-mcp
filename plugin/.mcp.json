@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "plasma": {
+      "command": "uvx",
+      "args": ["plasma-mcp"]
+    }
+  }
+}

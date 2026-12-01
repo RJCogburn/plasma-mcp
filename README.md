@@ -39,6 +39,18 @@ Questions, ideas or something to show? Join the
 
 ## Install
 
+### As a Claude Code plugin
+
+In Claude Code (needs [uv](https://docs.astral.sh/uv/); the plugin runs `uvx plasma-mcp`):
+
+```text
+/plugin marketplace add RJCogburn/plasma-mcp
+/plugin install plasma-mcp@plasma-mcp
+```
+
+If you registered the server by hand before, remove that entry (`claude mcp remove plasma`)
+so it doesn't run twice.
+
 ### From a release
 
 Install the MCP server as a user tool:
@@ -109,6 +121,18 @@ The tier column refers to the permission tiers described [below](#permissions).
 | `focus_window` | write | Activate a window. It un-minimizes it and switches to its desktop. |
 | `move_to_desktop` | write | Move a window to a virtual desktop, by name or 1-based number. |
 | `tile_window` | write | Tile it to the `left` / `right` / `top` / `bottom` half, `maximize` or `unmaximize`. |
+| `minimize_window` | write | Minimize a window, or restore it with `minimized=false`. |
+| `move_resize_window` | write | Move and resize a window to an exact frame geometry (unmaximizes it first). |
+| `close_window` | **dangerous** | Close a window like its close button does; apps can still ask to save unsaved work. Not undoable. **Dry run by default.** |
+
+### Apps
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `list_apps` | read | Installed applications from the app menu (desktop entries): id, name, description, categories. `query` filters, e.g. `"text editor"`. |
+| `launch_app` | write | Start an installed app by its desktop id. Only installed apps, never arbitrary commands. Returns the app's new windows so the window tools can act on them. **Dry run by default.** |
+
+Apps work on every desktop (KDE launches through `kstart`, others through `gio launch`).
 
 ### Theming (needs KDE Customizer)
 
@@ -220,8 +244,8 @@ notification, not one per event.
 
 ## GNOME
 
-On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 26 tools. Media,
-notifications (Do Not Disturb = GNOME's notification banners off), power, events and
+On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 31 tools. Media,
+notifications (Do Not Disturb = GNOME's notification banners off), power, apps, events and
 `undo_last` work as on KDE. These tools have GNOME versions:
 
 | Tool | Tier | What it does |
@@ -238,6 +262,7 @@ notifications (Do Not Disturb = GNOME's notification banners off), power, events
 | `focus_window` | write | Activate a window (switches workspace, un-minimizes). Needs the extension. |
 | `move_to_desktop` | write | Move a window to a workspace by name or number. Needs the extension. |
 | `tile_window` | write | `left` / `right` / `top` / `bottom` half, `maximize`, `unmaximize`. Needs the extension. |
+| `minimize_window`, `move_resize_window`, `close_window` | write / **dangerous** | As on KDE. Need the extension. |
 | `get_clipboard` | **private** | The clipboard text. Needs the extension. |
 | `set_clipboard` | write | Put text on the clipboard. **Dry run by default.** Needs the extension. |
 
@@ -266,7 +291,7 @@ default if it was never set, so dconf ends up exactly as it was.
 
 Not on GNOME: clipboard history (GNOME keeps none), invoking shortcuts, and
 panels/widgets (no GNOME equivalent). On other desktops, the desktop-independent tools
-(media, notifications, power, events) are available.
+(media, notifications, power, apps, events) are available.
 
 Tested on Fedora 44 with GNOME 50.
 
@@ -278,8 +303,8 @@ Tools are grouped into tiers. You choose which tiers are enabled in
 ```toml
 [tiers]
 read = true        # default: on
-write = true       # default: on  (every write is previewable and undoable)
-dangerous = false  # default: off (panel and widget changes; undo restarts plasmashell)
+write = true       # default: on  (settings, themes, windows, clipboard, launching apps)
+dangerous = false  # default: off (panels and widgets, invoking shortcuts, closing windows)
 private = false    # default: off (reading other apps' notifications and the clipboard)
 ```
 

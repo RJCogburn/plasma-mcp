@@ -16,8 +16,8 @@ from .gnome import gsettings as gnome_settings
 from .gnome import shortcuts as gnome_shortcuts
 from .gnome import theme as gnome_theme
 from .gnome import windows as gnome_windows
-from .tools import (clipboard, media, notifications, panels, power, settings, shortcuts, theme,
-                    windows)
+from .tools import (apps, clipboard, media, notifications, panels, power, settings, shortcuts,
+                    theme, windows)
 
 
 @asynccontextmanager
@@ -422,6 +422,54 @@ async def gnome_tile_window(window_id: str, mode: str) -> dict:
     """Tile a window: left, right, top, bottom (halves of its monitor's work area),
     maximize, unmaximize. Fixed-size dialogs may ignore it."""
     return await gnome_windows.tile(window_id, mode)
+
+
+def _windows():
+    return gnome_windows if DESKTOP == GNOME else windows
+
+
+@tool(KDE, GNOME)
+async def minimize_window(window_id: str, minimized: bool = True) -> dict:
+    """Minimize a window, or restore it with minimized=false (focus_window also restores)."""
+    return await _windows().set_minimized(window_id, minimized)
+
+
+@tool(KDE, GNOME)
+async def move_resize_window(window_id: str, x: int, y: int, width: int, height: int) -> dict:
+    """Move and resize a window to the given frame geometry in screen pixels (unmaximizes it
+    first). Read monitor-relative positions from other windows' geometry in list_windows. The
+    window manager may clamp to the app's size limits; re-read with list_windows after ~0.5 s."""
+    return await _windows().move_resize(window_id, x, y, width, height)
+
+
+@tool(KDE, GNOME)
+async def close_window(window_id: str, dry_run: bool = True) -> dict:
+    """Close a window like its close button does (apps with unsaved work can still ask to
+    save; nothing is killed). Not undoable. Needs the 'dangerous' tier. dry_run (default)
+    only shows which window would close."""
+    policy.require("dangerous")
+    w = _windows()
+    if dry_run:
+        return {"dry_run": True, "would_close": await w.describe(window_id)}
+    return {"closed": await w.close(window_id)}
+
+
+@tool()
+def list_apps(query: str | None = None) -> dict:
+    """Installed applications (desktop entries shown in the app menu): id, name, generic
+    name, comment, categories. `query` filters by words in any of those (e.g. "text editor")."""
+    return apps.list_apps(query)
+
+
+@tool()
+async def launch_app(app_id: str, dry_run: bool = True) -> dict:
+    """Start an installed application by its desktop id from list_apps (e.g.
+    "org.kde.kate.desktop"; the .desktop suffix is optional). Only installed apps can be
+    launched, never arbitrary commands. Not undoable: close it with close_window. On KDE and
+    GNOME waits up to 5 s and returns the app's new windows (ids for the window tools).
+    dry_run (default) only shows what would be launched."""
+    lister = _windows().list_windows if DESKTOP in (KDE, GNOME) else None
+    return await apps.launch_app(app_id, dry_run=dry_run, list_windows=lister)
 
 
 @tool(GNOME, name="get_clipboard")
