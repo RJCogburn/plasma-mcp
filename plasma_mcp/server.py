@@ -18,6 +18,7 @@ from .gnome import gsettings as gnome_settings
 from .gnome import shortcuts as gnome_shortcuts
 from .gnome import theme as gnome_theme
 from .gnome import windows as gnome_windows
+from .tools import a11y
 from .tools import screenshot as shots
 from .tools import (apps, clipboard, media, notifications, panels, power, settings, shortcuts,
                     theme, windows)
@@ -490,6 +491,39 @@ async def screenshot(window_id: str | None = None, interactive: bool = False, ma
         list_windows=_windows().list_windows if kde_gnome else None,
         screens=_windows().screens if kde_gnome else None)
     return [Image(data=data, format=format), info]
+
+
+@tool()
+async def accessibility_status() -> dict:
+    """Whether accessibility is on (Qt/KDE apps only expose their UI while it is) and which
+    apps are on the accessibility bus."""
+    return await a11y.status()
+
+
+@tool()
+async def set_accessibility(enabled: bool, dry_run: bool = True) -> dict:
+    """Turn the desktop's accessibility support on or off (org.a11y.Status IsEnabled), which
+    accessibility_tree needs for Qt/KDE apps. Undoable with undo_last. dry_run (default)
+    only shows the current state."""
+    return await a11y.set_accessibility(enabled, dry_run)
+
+
+@tool(KDE, GNOME)
+async def accessibility_tree(window_id: str, query: str | None = None, max_nodes: int = 400,
+                             include_hidden: bool = False) -> dict:
+    """Read a window's UI structure through the accessibility bus (AT-SPI): each element's
+    role, name, notable states (focused, checked, selected, ...), text, value and bounds
+    relative to the window. Read-only: nothing is clicked. Unnamed layout containers are
+    left out; `focused` is the path to the focused element. `query` returns only the
+    elements whose role, name or text contain all its words, each with its path. Needs the
+    'private' tier (it reads app content) and accessibility on (set_accessibility)."""
+    policy.require("private")
+    listing = await _windows().list_windows()
+    win = next((w for w in listing["windows"] if w["id"] == str(window_id)), None)
+    if win is None:
+        raise ValueError(f"no window with id {window_id}")
+    return await a11y.accessibility_tree(win, query, max_nodes=max_nodes,
+                                         include_hidden=include_hidden)
 
 
 @tool(GNOME, name="get_clipboard")

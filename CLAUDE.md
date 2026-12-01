@@ -123,6 +123,15 @@ xdg-desktop-portal-kde copies can pile up (killed 21 on 2026-12-01). VM: pre-gra
 SetPermission screenshot true screenshot "" ['yes']; a shell consent dialog survives portal restarts (restart gdm).
 Verified live 2026-12-01: KDE full/crop/interactive, GNOME VM full/crop/timeout.
 
+Accessibility (tools/a11y.py; accessibility_tree = private, KDE+GNOME; accessibility_status read; set_accessibility
+write + snapshot reapply busctl): AT-SPI bus via org.a11y.Bus GetAddress; app by GetConnectionUnixProcessID == window
+pid, frame by caption (longest contained name wins). Qt/KDE/Chromium only register while org.a11y.Status IsEnabled
+(KDE default false; GTK always). Wayland: GetExtents coord type 1 (window). Unnamed containers hoisted (Qt panel/
+filler, GTK4 generic/group), GTK4 duplicate child labels dropped, hidden (no SHOWING bit) pruned. On GNOME IsEnabled
+mirrors gsettings toolkit-accessibility. LESSON: the host's at-spi socket file went stale (bus_0 replaced on
+2026-11-29 -> connection refused) -> `systemctl --user restart at-spi-dbus-bus`. Verified live 2026-12-01: KDE
+(kcalc, kdialog text) + GNOME VM (Calculator), set/undo on both.
+
 ## Run
     uv sync --extra dev && uv run pytest
     claude mcp add plasma -- uv --directory ~/Desktop/Dev/plasma-mcp run plasma-mcp

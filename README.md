@@ -156,6 +156,24 @@ The agent gets a copy scaled to `max_size` pixels on the longest edge (default 1
 JPEG). The full-resolution file stays in `~/.cache/plasma-mcp/screenshots/` (the newest 20
 are kept) and its path is in the result.
 
+### Accessibility tree
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `accessibility_tree` | **private** | A window's UI elements: role, name, notable states (focused, checked, selected…), text, value and bounds relative to the window. `query` returns only matching elements, each with its path. KDE and GNOME. |
+| `accessibility_status` | read | Whether accessibility is on, and which apps are on the accessibility bus. |
+| `set_accessibility` | write | Turn accessibility on or off. **Dry run by default**; undoable. |
+
+This reads the same accessibility data (AT-SPI) that screen readers use, so an agent can see
+which buttons, fields and menus a window has without a screenshot. It is read-only: nothing
+is clicked or typed. Unnamed layout containers are left out to keep the tree small, and
+`focused` gives the path to the focused element.
+
+Qt and KDE apps (and Chromium-based browsers) only expose their UI while accessibility is
+on, which it usually isn't on KDE. Turn it on with `set_accessibility(enabled=true)`; running
+apps join within a second. GTK apps are always available. Reading the tree needs the
+`private` tier because it includes what's in text fields.
+
 ### Theming (needs KDE Customizer)
 
 | Tool | Tier | What it does |
@@ -266,9 +284,9 @@ notification, not one per event.
 
 ## GNOME
 
-On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 32 tools. Media,
+On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 35 tools. Media,
 notifications (Do Not Disturb = GNOME's notification banners off), power, apps, screenshots,
-events and
+the accessibility tree, events and
 `undo_last` work as on KDE. These tools have GNOME versions:
 
 | Tool | Tier | What it does |
@@ -328,7 +346,8 @@ Tools are grouped into tiers. You choose which tiers are enabled in
 read = true        # default: on  (includes screenshots you approve in a dialog)
 write = true       # default: on  (settings, themes, windows, clipboard, launching apps)
 dangerous = false  # default: off (panels and widgets, invoking shortcuts, closing windows)
-private = false    # default: off (other apps' notifications, the clipboard, dialog-free screenshots)
+private = false    # default: off (other apps' notifications, the clipboard, dialog-free
+                   #               screenshots, the accessibility tree)
 ```
 
 When a tool's tier is off, the call fails with an error that names the tier and this file.
@@ -382,6 +401,10 @@ Two KDE details matter here:
 - **Screenshots**: `org.freedesktop.portal.Screenshot`. The image comes back as a file
   URI in the request's `Response` signal; Pillow crops and scales it. Window crops map
   KWin's (or Mutter's) logical window geometry onto the image, which spans all screens.
+- **Accessibility tree**: the AT-SPI bus (address from `org.a11y.Bus.GetAddress`). A
+  window is matched to its accessible frame by process id (KWin or the Shell extension),
+  then by title. Each element's details are read in parallel with a per-call timeout, so a
+  hung app can't stall the server.
 - **Events**: one shared D-Bus connection with signal matches for desktops, screen lock,
   KConfig changes and MPRIS, plus a monitor connection for notifications. Window events
   come from a long-running KWin script (`plasma_mcp_events`) that calls back over D-Bus.
@@ -394,7 +417,10 @@ Two KDE details matter here:
   Plasma versions, so Plasma 5 isn't supported. On GNOME, see [GNOME](#gnome) for what's
   missing.
 - **No synthetic keyboard or mouse input.** On Wayland that needs ydotool, libei or the
-  RemoteDesktop portal, and it is out of scope for now.
+  RemoteDesktop portal, and it is out of scope for now. The accessibility tree is read-only
+  for the same reason.
+- **Apps that don't support accessibility show little or nothing** in
+  `accessibility_tree` (Tk, many games, some Electron apps).
 - **An unanswered screenshot dialog blocks the portal.** While a portal consent dialog is
   open, xdg-desktop-portal answers no other app. `screenshot` gives up after 120 s and
   closes its request; if the portal stays stuck, run
