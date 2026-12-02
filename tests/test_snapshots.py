@@ -47,3 +47,15 @@ def test_latest_is_newest_within_one_second(tmp_path, monkeypatch):
     snapshots.take([], "older")
     snapshots.take([], "newer")
     assert json.loads((snapshots.latest() / "manifest.json").read_text())["reason"] == "newer"
+
+
+def test_restore_removes_empty_second_folder(tmp_path, monkeypatch):
+    from plasma_mcp import snapshots
+    monkeypatch.setattr(snapshots, "STORE", tmp_path / "snaps")
+    ticks = iter([1_700_000_000_000_000_001, 1_700_000_000_000_000_002])
+    monkeypatch.setattr(snapshots.time, "time_ns", lambda: next(ticks))
+    a, b = snapshots.take([], "a"), snapshots.take([], "b")
+    snapshots.restore(b)
+    assert a.parent.is_dir()  # still holds the other one
+    snapshots.restore(a)
+    assert list(snapshots.STORE.iterdir()) == []

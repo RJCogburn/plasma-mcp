@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import shutil
 import sys
 
 from dbus_next import Message, MessageType, Variant
@@ -264,7 +263,7 @@ async def set_display(name: str, mode: str | None = None, scale: float | None = 
         out["confirmation"] = answer
         if answer != "kept":
             await _doctor(*before)
-            shutil.rmtree(snap, ignore_errors=True)  # nothing left to undo
+            snapshots.discard(snap)  # nothing left to undo
             out["reverted"] = True
     out["display"] = public(find(await read(), name))
     return out

@@ -6,7 +6,6 @@ available (Mutter has no API for external monitors)."""
 from __future__ import annotations
 
 import asyncio
-import shutil
 
 from dbus_next import Message, MessageType
 from dbus_next.aio import MessageBus
@@ -170,7 +169,7 @@ async def set_display(name: str, mode=None, scale=None, rotation=None, position=
         _, now = await read()
         if layout_of(now) == before:
             outcome = "reverted"
-            shutil.rmtree(snap, ignore_errors=True)  # nothing left to undo
+            snapshots.discard(snap)  # nothing left to undo
             break
     _, now = await read()
     return {"applied": new[name], "confirmation": outcome,

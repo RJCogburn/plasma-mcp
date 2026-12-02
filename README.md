@@ -230,6 +230,33 @@ apps join within a second. GTK apps are always available. Reading the tree needs
 Works on every desktop with PipeWire (or PulseAudio) through `pactl`. Volume never goes
 above 100 %. Undo restores the exact previous per-channel levels, mute state or default.
 
+### Network
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `network_status` | read | Online state, internet reachability, the primary connection, devices (ethernet, Wi-Fi) with their connection and IPv4 address, Wi-Fi on/off, saved connections. |
+| `list_wifi` | read | Wi-Fi networks in range: SSID, signal, band, security, saved or connected. `rescan=true` scans first. |
+| `set_network` | write (taking down the internet connection: **dangerous**) | One of: Wi-Fi on/off, bring up a *saved* connection (name or SSID), take a connection down (name or interface). **Dry run by default.** |
+
+NetworkManager over the system bus, on every desktop. Only saved connections can be
+connected: no passwords pass through the agent, so new networks are set up in the system's
+network settings. Anything that would take down the connection carrying the internet
+route (which the agent itself may be using) needs the `dangerous` tier. Undo runs the
+reverse `nmcli` command.
+
+### Bluetooth
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `bluetooth_status` | read | Adapters (powered, discoverable) and paired devices (kind, connected, battery). `include_unpaired=true` adds nearby devices seen but never paired. |
+| `set_bluetooth` | write (cutting off a keyboard, mouse or controller: **dangerous**) | One of: adapter power on/off, discoverable on/off, connect or disconnect a *paired* device (name or address). **Dry run by default.** |
+
+BlueZ over the system bus, on every desktop. Pairing isn't offered (it needs a PIN or
+confirmation; use the system's Bluetooth settings). Turning the adapter off or
+disconnecting a device while a Bluetooth keyboard, mouse or game controller is connected
+needs the `dangerous` tier: it may be the only way the user can type. Undo runs the
+reverse `busctl` call.
+
 ### Power
 
 | Tool | Tier | What it does |
@@ -295,6 +322,8 @@ panels disappear for a second or two). They are still snapshotted and undoable.
 | `notifications` | `notification` from any app (app, summary, body, urgency). Needs the `private` tier. |
 | `clipboard` | `clipboard_changed` with the new text (first 2000 characters). Needs the `private` tier. |
 | `power` | `on_battery`, `on_ac`, `battery_level` (every 5%), `battery_state`, `battery_warning`, `device_added`, `device_removed`, `profile_changed`, `lid_closed`, `lid_opened`, `suspending`, `resumed`, `shutting_down` |
+| `network` | `network_changed` with what `changed` and the new `state`, `internet` reachability, `primary` connection and `wifi_enabled` |
+| `bluetooth` | `adapter_on`, `adapter_off`, `adapter_removed`, `device_connected`, `device_disconnected`, `device_paired` (name, address, device kind) |
 
 An agent subscribes once and then polls in a loop, for example: "subscribe to windows and
 media, then tell me when a new window opens". Events are kept until they're read, so
@@ -315,9 +344,9 @@ notification, not one per event.
 
 ## GNOME
 
-On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 40 tools. Media,
+On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 45 tools. Media,
 notifications (Do Not Disturb = GNOME's notification banners off), power, apps, screenshots,
-the accessibility tree, displays (no brightness), audio, events and
+the accessibility tree, displays (no brightness), audio, network, Bluetooth, events and
 `undo_last` work as on KDE. These tools have GNOME versions:
 
 | Tool | Tier | What it does |
@@ -375,8 +404,10 @@ Tools are grouped into tiers. You choose which tiers are enabled in
 ```toml
 [tiers]
 read = true        # default: on  (includes screenshots you approve in a dialog)
-write = true       # default: on  (settings, themes, windows, clipboard, apps, displays, audio)
-dangerous = false  # default: off (panels and widgets, invoking shortcuts, closing windows)
+write = true       # default: on  (settings, themes, windows, clipboard, apps, displays, audio,
+                   #               network, Bluetooth)
+dangerous = false  # default: off (panels and widgets, invoking shortcuts, closing windows,
+                   #               dropping the internet connection or a Bluetooth keyboard/mouse)
 private = false    # default: off (other apps' notifications, the clipboard, dialog-free
                    #               screenshots, the accessibility tree)
 ```
@@ -418,6 +449,11 @@ Two KDE details matter here:
   connection (`BecomeMonitor`) that only matches `Notify` calls.
 - **Media**: MPRIS over the session bus.
 - **Audio**: `pactl` (PipeWire's PulseAudio interface) with JSON output (`-f json`).
+- **Network**: NetworkManager (`org.freedesktop.NetworkManager`) on the system bus:
+  `ActivateConnection` / `DeactivateConnection`, the `WirelessEnabled` property, and the
+  saved connections' `GetSettings` (never their secrets).
+- **Bluetooth**: BlueZ (`org.bluez`) on the system bus: `GetManagedObjects` for adapters and
+  devices, `Device1.Connect` / `Disconnect`, the adapter's `Powered` / `Discoverable`.
 - **Power**: on the system bus. UPower for AC, lid and batteries (including wireless
   peripherals), power-profiles-daemon for the profile, and logind's `PrepareForSleep` /
   `PrepareForShutdown` for suspend, resume and shutdown events.
@@ -481,6 +517,9 @@ Two KDE details matter here:
   subscribers, but many MCP clients don't subscribe to resources or show the updates to the
   agent yet. `poll_events` (with `wait_seconds` to block until something happens) works
   everywhere. KWin reports `window_focused` for a new window just before `window_opened`.
+- **No new networks or pairing.** `set_network` only brings up saved connections and
+  `set_bluetooth` only connects paired devices; passwords, PINs and pairing stay in the
+  system settings.
 - **Do Not Disturb.** While it is on, only `critical` notifications pop up. plasma-mcp never
   changes your Do Not Disturb setting.
 

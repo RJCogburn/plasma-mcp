@@ -148,6 +148,20 @@ LESSON (fixed 2026-12-01): snapshot subdirs were named time_ns % 10**6, which do
 in one second undid oldest-first. Now one clock read: second dir + ns % 10**9. Live: host volume/mute on an idle
 (suspended) sink + undo; default switch + undo only in the GNOME VM with null sinks (`pactl load-module
 module-null-sink`) - never switch the user's default device without asking.
+Network + Bluetooth (tools/network.py NM D-Bus, tools/bluetooth.py BlueZ D-Bus; all desktops; events kinds network
+(network_changed, refresh reads NM's summary, so fast toggles coalesce) + bluetooth (adapter_on/off, device_connected/
+disconnected/paired; own system-bus connection per kind via Hub._sysconn)). Saved connections / paired devices only.
+Danger tier: taking down the primary (internet) connection, adapter off / disconnect with a connected input-* device.
+Undo = nmcli (connection up/down uuid, radio wifi) / busctl. Host: wired enp15s0 primary, NO Wi-Fi hardware, BT hci0
+with the user's FC900RBT keyboard (input-keyboard) -> never power off BT / disconnect it. Live net tests: throwaway
+dummy connection (`nmcli connection add type dummy ifname pmcp0 con-name pmcp-test autoconnect no ipv4.method manual
+ipv4.addresses 10.254.254.1/32 ipv6.method disabled`, delete after). VM: ssh isn't an active polkit session -> NM
+writes need a temporary /etc/polkit-1/rules.d rule for user dev (remove after); VM has no bluez. busctl monitor on the
+system bus needs root. Verified live 2026-12-02: host dummy connect/disconnect/undo, Wi-Fi radio off/undo + events,
+BT discoverable + undo; VM same network set + events, bluez-missing error.
+LESSONS: mcp 2.3 hides the text of any non-ToolError exception ("Error executing tool X") -> server.tool() wraps every
+tool (_explained) to re-raise as ToolError(str(e)). Hub.emit's kwargs can't be named kind/type (-> device_kind).
+snapshots.discard(snap) removes a snapshot + its empty per-second folder (restore and reverted changes use it).
 
 ## Run
     uv sync --extra dev && uv run pytest

@@ -30,6 +30,8 @@ DESCRIPTIONS = {
     "notifications": "notifications sent by any app (private tier)",
     "clipboard": "clipboard changed (private tier)",
     "power": "AC, battery, lid, power profile, sleep and shutdown",
+    "network": "network state, internet reachability, primary connection, Wi-Fi on/off",
+    "bluetooth": "Bluetooth adapter on/off, devices connected / disconnected / paired",
 }
 
 

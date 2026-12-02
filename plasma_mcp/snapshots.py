@@ -46,6 +46,15 @@ def _run_all(cmds: list[list[str]]) -> list[str]:
     return failed
 
 
+def discard(snap: Path) -> None:
+    """Delete a snapshot, and its per-second folder once that is empty."""
+    shutil.rmtree(snap, ignore_errors=True)
+    try:
+        snap.parent.rmdir()
+    except OSError:
+        pass  # another snapshot from the same second is still there
+
+
 def restore(snap: Path) -> list[str]:
     manifest = json.loads((snap / "manifest.json").read_text())
     failed = _run_all(manifest.get("reapply", []))
@@ -58,6 +67,6 @@ def restore(snap: Path) -> list[str]:
             dst.unlink()
         restored.append(name)
     failed += _run_all(manifest.get("after", []))
-    shutil.rmtree(snap)
+    discard(snap)
     restored += [f"(command failed: {c})" for c in failed]
     return restored

@@ -25,15 +25,16 @@ from . import kwin, policy
 from .desktop import DESKTOP, GNOME, KDE, OTHER
 from .gnome import shellext
 from .gnome import windows as gnome_windows
-from .tools import clipboard, notifications, power
+from .tools import bluetooth, clipboard, network, notifications, power
 
 # kind -> permission tier needed to subscribe to / read it
 KINDS = {"windows": "read", "desktops": "read", "media": "read", "config": "read",
-         "screen": "read", "notifications": "private", "clipboard": "private", "power": "read"}
+         "screen": "read", "notifications": "private", "clipboard": "private", "power": "read",
+         "network": "read", "bluetooth": "read"}
 BATTERY_STEP = 5  # report battery_level each time the percentage crosses a multiple of this
 # Kinds each desktop can deliver (windows/desktops need KWin, clipboard needs Klipper).
 DESKTOP_KINDS = {KDE: set(KINDS), GNOME: set(KINDS),  # GNOME windows/desktops/clipboard: Shell extension
-                 OTHER: {"media", "notifications", "power"}}
+                 OTHER: {"media", "notifications", "power", "network", "bluetooth"}}
 _EXT = f"type='signal',sender='{shellext.SVC}',path='{shellext.PATH}',interface='{shellext.SVC}'"
 DCONF = "ca.desrt.dconf.Writer"
 GNOME_SCREENSAVER = "org.gnome.ScreenSaver"
@@ -142,6 +143,9 @@ class Hub:
         self._tasks: set[asyncio.Task] = set()
         self.sysbus: MessageBus | None = None   # system bus, for the power kind
         self._power: dict = {}                 # on_battery, lid_closed, profile
+        self._sys: dict[str, MessageBus] = {}  # network / bluetooth: own system bus connections
+        self._net: dict = {}                   # state, internet, primary, wifi_enabled
+        self._bt: dict[str, dict] = {}         # object path -> Adapter1 / Device1 properties
         self._batteries: dict[str, dict] = {}  # UPower device path -> raw device properties
         self.listeners: list = []              # called with the kind on every emit (push.py)
 
@@ -422,6 +426,110 @@ class Hub:
             return  # line power is reported as on_battery / on_ac
         self._batteries[path] = p
         self.emit("power", "device_added", **power.device_info(path, p))
+
+    async def _sysconn(self, kind: str, handler, rules: list[str]) -> MessageBus:
+        b = await power.system_bus()
+        self._sys[kind] = b
+        b.add_message_handler(handler)
+        for rule in rules:
+            await power.call(b, "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                             "org.freedesktop.DBus", "AddMatch", "s", [rule])
+        return b
+
+    async def _stop_sys(self, kind: str):
+        b = self._sys.pop(kind, None)
+        if b is not None:
+            b.disconnect()
+
+    # network: NetworkManager's main object (state, connectivity, primary connection, Wi-Fi)
+    async def _net_summary(self, b: MessageBus) -> dict:
+        nm = await power.get_all(b, network.NM, network.NM_PATH, network.NM)
+        primary = None
+        if nm.get("PrimaryConnection", "/") != "/":
+            try:
+                primary = (await power.get_all(b, network.NM, nm["PrimaryConnection"], network.ACTIVE)).get("Id")
+            except RuntimeError:
+                pass
+        return {"state": network.STATES.get(nm.get("State"), "unknown"),
+                "internet": network.CONNECTIVITY.get(nm.get("Connectivity"), "unknown"),
+                "primary": primary, "wifi_enabled": nm.get("WirelessEnabled")}
+
+    async def _start_network(self):
+        b = await self._sysconn("network", self._on_network, [
+            f"type='signal',sender='{network.NM}',path='{network.NM_PATH}',"
+            f"interface='{power.PROPS}',member='PropertiesChanged'"])
+        self._net = await self._net_summary(b)
+
+    async def _stop_network(self):
+        await self._stop_sys("network")
+        self._net = {}
+
+    def _on_network(self, msg: Message):
+        if (msg.message_type == MessageType.SIGNAL and msg.member == "PropertiesChanged"
+                and msg.path == network.NM_PATH and "network" in self.active
+                and {"State", "Connectivity", "PrimaryConnection", "WirelessEnabled"} & set(msg.body[1])):
+            self._spawn(self._net_refresh())
+        return None
+
+    async def _net_refresh(self):
+        b = self._sys.get("network")
+        if b is None:
+            return
+        try:
+            now = await self._net_summary(b)
+        except Exception:
+            return
+        changed = sorted(k for k in now if now[k] != self._net.get(k))
+        if changed and "network" in self.active:
+            self._net = now
+            self.emit("network", "network_changed", changed=changed, **now)
+
+    # bluetooth: BlueZ adapters (Powered) and devices (Connected, Paired)
+    async def _start_bluetooth(self):
+        b = await self._sysconn("bluetooth", self._on_bluetooth, [
+            f"type='signal',sender='{bluetooth.BLUEZ}',interface='{power.PROPS}',member='PropertiesChanged'",
+            f"type='signal',sender='{bluetooth.BLUEZ}',interface='org.freedesktop.DBus.ObjectManager'"])
+        st = await bluetooth.state(b)
+        self._bt = {o["_path"]: o for o in st["adapters"] + st["devices"]}
+
+    async def _stop_bluetooth(self):
+        await self._stop_sys("bluetooth")
+        self._bt = {}
+
+    def _on_bluetooth(self, msg: Message):
+        if msg.message_type != MessageType.SIGNAL or "bluetooth" not in self.active:
+            return None
+        if msg.member == "InterfacesAdded":
+            path, ifaces = msg.body
+            for iface in (bluetooth.ADAPTER, bluetooth.DEVICE):
+                if iface in ifaces:  # new nearby devices aren't reported (discovery noise)
+                    self._bt[path] = {"_path": path, **{k: v.value for k, v in ifaces[iface].items()}}
+        elif msg.member == "InterfacesRemoved":
+            path, ifaces = msg.body
+            if bluetooth.ADAPTER in ifaces or bluetooth.DEVICE in ifaces:
+                gone = self._bt.pop(path, None)
+                if gone is not None and bluetooth.ADAPTER in ifaces:
+                    self.emit("bluetooth", "adapter_removed", adapter=path.rsplit("/", 1)[-1])
+        elif msg.member == "PropertiesChanged":
+            iface, changed = msg.body[0], {k: v.value for k, v in msg.body[1].items()}
+            obj = self._bt.get(msg.path)
+            if obj is None or iface not in (bluetooth.ADAPTER, bluetooth.DEVICE):
+                return None
+            before = dict(obj)
+            obj.update(changed)
+            if iface == bluetooth.ADAPTER:
+                if "Powered" in changed and bool(changed["Powered"]) != bool(before.get("Powered")):
+                    self.emit("bluetooth", "adapter_on" if changed["Powered"] else "adapter_off",
+                              adapter=msg.path.rsplit("/", 1)[-1])
+                return None
+            who = {"name": obj.get("Alias") or obj.get("Name") or obj.get("Address"),
+                   "address": obj.get("Address"), "device_kind": str(obj.get("Icon") or "unknown")}
+            if "Connected" in changed and bool(changed["Connected"]) != bool(before.get("Connected")):
+                self.emit("bluetooth", "device_connected" if changed["Connected"] else "device_disconnected",
+                          **who)
+            if changed.get("Paired") and not before.get("Paired"):
+                self.emit("bluetooth", "device_paired", **who)
+        return None
 
     async def _start_notifications(self):
         self.monitor = await MessageBus().connect()

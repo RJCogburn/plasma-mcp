@@ -4,11 +4,15 @@
 """
 from __future__ import annotations
 
+import functools
+import inspect
 from contextlib import asynccontextmanager
 
 from typing import Literal
 
 from mcp.server.mcpserver import Image, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.shared.exceptions import MCPError
 
 from . import __version__, events, policy
 from .desktop import DESKTOP, GNOME, KDE
@@ -19,7 +23,7 @@ from .gnome import shortcuts as gnome_shortcuts
 from .gnome import theme as gnome_theme
 from .gnome import windows as gnome_windows
 from .gnome import displays as gnome_displays
-from .tools import a11y, audio, displays
+from .tools import a11y, audio, bluetooth, displays, network
 from .tools import screenshot as shots
 from .tools import (apps, clipboard, media, notifications, panels, power, settings, shortcuts,
                     theme, windows)
@@ -43,9 +47,37 @@ def tool(*desktops: str, name: str | None = None):
     GNOME variants of the same tool share `name`."""
     def deco(fn):
         if not desktops or DESKTOP in desktops:
-            mcp.tool(name=name)(fn)
+            mcp.tool(name=name)(_explained(fn))
         return fn
     return deco
+
+
+def _explained(fn):
+    """The SDK hides the text of any exception that isn't a ToolError ("Error executing
+    tool X"), but our errors are written for the agent ("no audio device 'x'; see
+    list_audio", "tier 'dangerous' is disabled") -> pass them on as ToolErrors."""
+    def why(e: Exception) -> ToolError:
+        return ToolError(str(e) or type(e).__name__)
+
+    if inspect.iscoroutinefunction(fn):
+        @functools.wraps(fn)
+        async def wrapper(*a, **kw):
+            try:
+                return await fn(*a, **kw)
+            except (MCPError, ToolError):
+                raise
+            except Exception as e:
+                raise why(e) from e
+    else:
+        @functools.wraps(fn)
+        def wrapper(*a, **kw):
+            try:
+                return fn(*a, **kw)
+            except (MCPError, ToolError):
+                raise
+            except Exception as e:
+                raise why(e) from e
+    return wrapper
 
 
 @tool(KDE)
@@ -312,7 +344,9 @@ async def subscribe_events(kinds: list[str]) -> dict:
     (clipboard_changed with the new text; needs the 'private' tier), power (on_battery /
     on_ac, battery_level every 5%, battery_state, battery_warning, device_added / removed
     incl. wireless mice and headsets, profile_changed, lid_closed / opened, suspending /
-    resumed, shutting_down).
+    resumed, shutting_down), network (network_changed: state, internet, primary connection,
+    wifi_enabled), bluetooth (adapter_on / adapter_off, device_connected / disconnected,
+    device_paired).
     Returns the current `cursor`: pass it to poll_events to get only events after now."""
     return await events.HUB.subscribe(kinds)
 
@@ -577,6 +611,48 @@ async def set_default_audio(device: str, dry_run: bool = True) -> dict:
     """Make a device (name or part of its description) the default output or input. Apps
     following the default move to it. Undoable. dry_run (default) only shows the change."""
     return await audio.set_default(device, dry_run)
+
+
+@tool()
+async def network_status() -> dict:
+    """Network state: internet reachability, the primary connection, devices (ethernet, Wi-Fi)
+    with their connection and IPv4 address, Wi-Fi on/off, and the saved connections."""
+    return await network.network_status()
+
+
+@tool()
+async def list_wifi(rescan: bool = False) -> dict:
+    """Wi-Fi networks in range (SSID, signal %, band, security, whether saved/connected).
+    rescan=True asks for a fresh scan first (takes ~4 s)."""
+    return await network.list_wifi(rescan)
+
+
+@tool()
+async def set_network(wifi: bool | None = None, connect: str | None = None,
+                      disconnect: str | None = None, dry_run: bool = True) -> dict:
+    """Exactly one of: turn Wi-Fi on/off (`wifi`), bring up a SAVED connection (`connect`:
+    its name or Wi-Fi SSID; new networks/passwords are set up in the system settings), or
+    take one down (`disconnect`: a connection or interface name). Taking down the internet
+    connection needs the 'dangerous' tier. Undoable. dry_run (default) only shows the plan."""
+    return await network.set_network(wifi, connect, disconnect, dry_run)
+
+
+@tool()
+async def bluetooth_status(include_unpaired: bool = False) -> dict:
+    """Bluetooth adapters (powered, discoverable) and paired devices (kind, connected,
+    battery %). include_unpaired also lists nearby devices seen but never paired."""
+    return await bluetooth.bluetooth_status(include_unpaired)
+
+
+@tool()
+async def set_bluetooth(powered: bool | None = None, discoverable: bool | None = None,
+                        connect: str | None = None, disconnect: str | None = None,
+                        adapter: str | None = None, dry_run: bool = True) -> dict:
+    """Exactly one of: adapter `powered` on/off, `discoverable` on/off, `connect` or
+    `disconnect` a PAIRED device (name or address; pairing is done in the system settings).
+    Cutting off a connected keyboard/mouse/controller needs the 'dangerous' tier. Undoable.
+    dry_run (default) only shows the plan."""
+    return await bluetooth.set_bluetooth(powered, discoverable, connect, disconnect, adapter, dry_run)
 
 
 @tool(GNOME, name="get_clipboard")
