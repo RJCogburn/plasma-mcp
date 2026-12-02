@@ -125,6 +125,20 @@ The tier column refers to the permission tiers described [below](#permissions).
 | `move_resize_window` | write | Move and resize a window to an exact frame geometry (unmaximizes it first). |
 | `close_window` | **dangerous** | Close a window like its close button does; apps can still ask to save unsaved work. Not undoable. **Dry run by default.** |
 
+### Virtual desktops
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `list_desktops` | read | Desktops in order: number, name, which is current, how many windows each holds. |
+| `switch_desktop` | write | Switch to a desktop by name or 1-based number. Returns the previous one. |
+| `manage_desktops` | write | `add` a desktop at the end (optional `name`), `remove` one, or `rename` one. **Dry run by default.** |
+
+Removing a desktop moves its windows to a neighbouring one. Undo brings a removed desktop
+back with its name and position, but not the windows. KDE: KWin's
+`VirtualDesktopManager`. GNOME: switching needs the extension; `add` / `remove` need
+dynamic workspaces off (`org.gnome.mutter dynamic-workspaces`), and GNOME only removes the
+last workspace.
+
 ### Apps
 
 | Tool | Tier | What it does |
@@ -344,7 +358,7 @@ notification, not one per event.
 
 ## GNOME
 
-On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 45 tools. Media,
+On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 48 tools. Media,
 notifications (Do Not Disturb = GNOME's notification banners off), power, apps, screenshots,
 the accessibility tree, displays (no brightness), audio, network, Bluetooth, events and
 `undo_last` work as on KDE. These tools have GNOME versions:
@@ -364,6 +378,7 @@ the accessibility tree, displays (no brightness), audio, network, Bluetooth, eve
 | `move_to_desktop` | write | Move a window to a workspace by name or number. Needs the extension. |
 | `tile_window` | write | `left` / `right` / `top` / `bottom` half, `maximize`, `unmaximize`. Needs the extension. |
 | `minimize_window`, `move_resize_window`, `close_window` | write / **dangerous** | As on KDE. Need the extension. |
+| `list_desktops`, `switch_desktop`, `manage_desktops` | read / write | Workspaces (see [Virtual desktops](#virtual-desktops)). Listing and switching need the extension (version 3 for switching); names and count are gsettings. |
 | `get_clipboard` | **private** | The clipboard text. Needs the extension. |
 | `set_clipboard` | write | Put text on the clipboard. **Dry run by default.** Needs the extension. |
 

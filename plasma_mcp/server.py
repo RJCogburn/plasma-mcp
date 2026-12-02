@@ -23,7 +23,8 @@ from .gnome import shortcuts as gnome_shortcuts
 from .gnome import theme as gnome_theme
 from .gnome import windows as gnome_windows
 from .gnome import displays as gnome_displays
-from .tools import a11y, audio, bluetooth, displays, network
+from .gnome import desktops as gnome_desktops
+from .tools import a11y, audio, bluetooth, desktops, displays, network
 from .tools import screenshot as shots
 from .tools import (apps, clipboard, media, notifications, panels, power, settings, shortcuts,
                     theme, windows)
@@ -559,6 +560,34 @@ async def accessibility_tree(window_id: str, query: str | None = None, max_nodes
         raise ValueError(f"no window with id {window_id}")
     return await a11y.accessibility_tree(win, query, max_nodes=max_nodes,
                                          include_hidden=include_hidden)
+
+
+def _desktops():
+    return gnome_desktops if DESKTOP == GNOME else desktops
+
+
+@tool(KDE, GNOME)
+async def list_desktops() -> dict:
+    """Virtual desktops (GNOME: workspaces) in order: number, name, which is current, and how
+    many windows each holds."""
+    return await _desktops().list_desktops()
+
+
+@tool(KDE, GNOME)
+async def switch_desktop(desktop: str) -> dict:
+    """Switch to a virtual desktop, by name or 1-based number. Returns the previous one."""
+    return await _desktops().switch_desktop(desktop)
+
+
+@tool(KDE, GNOME)
+async def manage_desktops(action: Literal["add", "remove", "rename"], desktop: str | None = None,
+                          name: str | None = None, dry_run: bool = True) -> dict:
+    """Add a desktop at the end (`name` optional), remove one, or rename one (`desktop`: name
+    or 1-based number; `name`: the new name). Removing moves its windows to a neighbouring
+    desktop. Undoable (undo of a removal brings the desktop back, not the windows). On GNOME,
+    add/remove need dynamic workspaces off and only the last workspace can be removed.
+    dry_run (default) only shows the plan."""
+    return await _desktops().manage_desktops(action, desktop, name, dry_run)
 
 
 def _displays():

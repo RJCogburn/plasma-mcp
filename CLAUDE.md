@@ -162,6 +162,14 @@ BT discoverable + undo; VM same network set + events, bluez-missing error.
 LESSONS: mcp 2.3 hides the text of any non-ToolError exception ("Error executing tool X") -> server.tool() wraps every
 tool (_explained) to re-raise as ToolError(str(e)). Hub.emit's kwargs can't be named kind/type (-> device_kind).
 snapshots.discard(snap) removes a snapshot + its empty per-second folder (restore and reverted changes use it).
+Virtual desktops (tools/desktops.py KWin VirtualDesktopManager D-Bus: props desktops a(iss) (pos, id, name), current
+(writable); createDesktop(us)/removeDesktop(s)/setDesktopName(ss). gnome/desktops.py: extension API 3 SwitchWorkspace +
+gsettings num-workspaces / workspace-names (JSON list is valid GVariant); add/remove refused while dynamic-workspaces).
+Tools list_desktops, switch_desktop (no snapshot, like focus), manage_desktops(action add|remove|rename). KDE undo goes
+through desktop_restore.py, which finds desktops by NAME + POSITION: a removed+restored desktop gets a new KWin id, so
+id-based undo commands broke older undos (found live). Verified live 2026-12-02: KDE throwaway 'pmcp-test' desktop add/
+rename/switch/remove + 3 undos + desktops events; GNOME VM rename/undo, switch, static add/undo, dynamic refusal.
+Extension is now API 3 -> needs a new EGO upload (zip metadata.json + extension.js).
 
 ## Run
     uv sync --extra dev && uv run pytest

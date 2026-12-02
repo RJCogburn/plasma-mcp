@@ -14,7 +14,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const BUS_NAME = 'org.plasmamcp.Shell';
 const OBJ_PATH = '/org/plasmamcp/Shell';
-const API_VERSION = '2';
+const API_VERSION = '3';
 const IFACE = `
 <node>
   <interface name="org.plasmamcp.Shell">
@@ -43,6 +43,9 @@ const IFACE = `
     </method>
     <method name="CloseWindow">
       <arg type="s" name="id" direction="in"/><arg type="s" direction="out"/>
+    </method>
+    <method name="SwitchWorkspace">
+      <arg type="i" name="index" direction="in"/><arg type="s" direction="out"/>
     </method>
     <method name="GetClipboard"><arg type="s" direction="out"/></method>
     <method name="SetClipboard"><arg type="s" name="text" direction="in"/></method>
@@ -279,6 +282,17 @@ class Bridge {
                 throw new Error(`no workspace ${index + 1} (there are ${n})`);
             w.change_workspace_by_index(index, false);
             return info(w);
+        });
+    }
+
+    SwitchWorkspaceAsync([index], invocation) {
+        reply(invocation, () => {
+            const wm = global.workspace_manager;
+            const n = wm.get_n_workspaces();
+            if (index < 0 || index >= n)
+                throw new Error(`no workspace ${index + 1} (there are ${n})`);
+            wm.get_workspace_by_index(index).activate(global.get_current_time());
+            return {current_workspace: index, workspaces: n};
         });
     }
 
