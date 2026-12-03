@@ -171,6 +171,16 @@ id-based undo commands broke older undos (found live). Verified live 2026-12-02:
 rename/switch/remove + 3 undos + desktops events; GNOME VM rename/undo, switch, static add/undo, dynamic refusal.
 Extension is now API 3 -> needs a new EGO upload (zip metadata.json + extension.js).
 
+Night Light + wallpaper (tools/nightlight.py, gnome/nightlight.py, tools/wallpaper.py, gnome/wallpaper.py,
+wallpaper_restore.py). KDE Plasma 6.8 kwinrc [NightColor]: Active, Mode Constant|DarkLight (D-Bus mode 0|1), Night/
+DayTemperature; KWin uses KConfigWatcher -> write with `kwriteconfig6 --notify` (an unchanged value emits nothing);
+undo = reapply kwriteconfig6 --notify old value or --delete (kreadconfig6 --default sentinel tells absent keys apart).
+Schedule lives in knighttimerc (shared with auto light/dark theme switching) -> read-only. Wallpaper via plasmashell
+scripting (wallpaperPlugin + currentConfigGroup + writeConfig Image); undo re-applies plugin + config keys by
+containment id (no appletsrc copy). GNOME: picture-uri + picture-uri-dark together, packages -> largest image.
+Live test on KDE = night light settings with Active=false (invisible); kwinrc byte-identical after undo.
+VERIFIED 2026-12-02 GNOME VM: night light on (3006 K), wallpaper set, undo, dconf identical.
+
 ## Run
     uv sync --extra dev && uv run pytest
     claude mcp add plasma -- uv --directory ~/Desktop/Dev/plasma-mcp run plasma-mcp

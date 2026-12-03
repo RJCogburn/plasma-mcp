@@ -139,6 +139,24 @@ back with its name and position, but not the windows. KDE: KWin's
 dynamic workspaces off (`org.gnome.mutter dynamic-workspaces`), and GNOME only removes the
 last workspace.
 
+### Night Light and wallpaper
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `night_light_status` | read | Night Light on/off, whether it is tinting the screen now, temperatures in kelvin, mode and schedule. |
+| `set_night_light` | write | Turn Night Light on or off and change its mode/schedule and temperature. Only the settings you pass change. **Dry run by default**; undoable. |
+| `list_wallpapers` | read | Installed wallpapers from the `wallpapers/` and `backgrounds/` data folders: images, KDE wallpaper packages, GNOME slideshows. `query` filters. |
+| `get_wallpaper` | read | The current wallpaper (KDE: per screen, with fill mode). |
+| `set_wallpaper` | write | Set an image file, a KDE wallpaper package or an installed wallpaper's name; optional `fill` (`crop`, `fit`, `stretch`, `center`, `tile`). KDE: all screens or one `screen`. **Dry run by default**; undoable. |
+
+KDE: `set_night_light` takes `mode` `constant` (always warm) or `schedule` (sunset to
+sunrise from Plasma's Night Time settings, which also drive automatic light/dark theme
+switching and stay as they are), `temperature` and `day_temperature` (1000-6500 K). GNOME:
+`schedule` `automatic` (sunset to sunrise) or `manual` with `from_hour` / `to_hour`
+(e.g. `20.5` = 20:30), and `temperature`. On GNOME `set_wallpaper` sets the light- and
+dark-style background together, uses a wallpaper package's largest image, and also offers
+`fill="span"`.
+
 ### Apps
 
 | Tool | Tier | What it does |
@@ -358,7 +376,7 @@ notification, not one per event.
 
 ## GNOME
 
-On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 48 tools. Media,
+On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 53 tools. Media,
 notifications (Do Not Disturb = GNOME's notification banners off), power, apps, screenshots,
 the accessibility tree, displays (no brightness), audio, network, Bluetooth, events and
 `undo_last` work as on KDE. These tools have GNOME versions:
@@ -379,6 +397,8 @@ the accessibility tree, displays (no brightness), audio, network, Bluetooth, eve
 | `tile_window` | write | `left` / `right` / `top` / `bottom` half, `maximize`, `unmaximize`. Needs the extension. |
 | `minimize_window`, `move_resize_window`, `close_window` | write / **dangerous** | As on KDE. Need the extension. |
 | `list_desktops`, `switch_desktop`, `manage_desktops` | read / write | Workspaces (see [Virtual desktops](#virtual-desktops)). Listing and switching need the extension (version 3 for switching); names and count are gsettings. |
+| `night_light_status`, `set_night_light` | read / write | Night Light through gsettings (see [Night Light and wallpaper](#night-light-and-wallpaper)). |
+| `get_wallpaper`, `set_wallpaper` | read / write | `org.gnome.desktop.background`; one background for all screens. |
 | `get_clipboard` | **private** | The clipboard text. Needs the extension. |
 | `set_clipboard` | write | Put text on the clipboard. **Dry run by default.** Needs the extension. |
 
@@ -480,7 +500,13 @@ Two KDE details matter here:
   for `clipboardHistoryUpdated` and report only when the text actually changed.
 - **Panels and widgets**: plasmashell's desktop scripting API
   (`org.kde.PlasmaShell.evaluateScript`). Tool arguments are passed to the script as a JSON
-  value, never spliced into its code. See `plasma_mcp/shell.py`.
+  value, never spliced into its code. See `plasma_mcp/shell.py`. Wallpapers use the same
+  API (the calls `plasma-apply-wallpaperimage` makes); undo re-applies each desktop's
+  previous wallpaper plugin and settings instead of copying the applets file back.
+- **Night Light**: KWin's `org.kde.KWin.NightLight` D-Bus object for live state and kwinrc
+  `[NightColor]` for settings, written with `kwriteconfig6 --notify` (KWin watches the
+  file). GNOME: `org.gnome.settings-daemon.plugins.color` and
+  `org.gnome.SettingsDaemon.Color`.
 - **Screenshots**: `org.freedesktop.portal.Screenshot`. The image comes back as a file
   URI in the request's `Response` signal; Pillow crops and scales it. Window crops map
   KWin's (or Mutter's) logical window geometry onto the image, which spans all screens.

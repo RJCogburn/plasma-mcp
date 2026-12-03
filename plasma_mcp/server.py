@@ -24,7 +24,9 @@ from .gnome import theme as gnome_theme
 from .gnome import windows as gnome_windows
 from .gnome import displays as gnome_displays
 from .gnome import desktops as gnome_desktops
-from .tools import a11y, audio, bluetooth, desktops, displays, network
+from .gnome import nightlight as gnome_nightlight
+from .gnome import wallpaper as gnome_wallpaper
+from .tools import a11y, audio, bluetooth, desktops, displays, network, nightlight, wallpaper
 from .tools import screenshot as shots
 from .tools import (apps, clipboard, media, notifications, panels, power, settings, shortcuts,
                     theme, windows)
@@ -588,6 +590,74 @@ async def manage_desktops(action: Literal["add", "remove", "rename"], desktop: s
     add/remove need dynamic workspaces off and only the last workspace can be removed.
     dry_run (default) only shows the plan."""
     return await _desktops().manage_desktops(action, desktop, name, dry_run)
+
+
+@tool(KDE, GNOME)
+async def night_light_status() -> dict:
+    """Night Light (warmer colours at night): enabled, whether it is tinting the screen now,
+    colour temperatures in kelvin and the schedule (KDE: mode constant or schedule, next
+    transition; GNOME: automatic sunset-to-sunrise or manual hours)."""
+    if DESKTOP == GNOME:
+        return await gnome_nightlight.night_light_status()
+    return await nightlight.night_light_status()
+
+
+@tool(KDE)
+async def set_night_light(enabled: bool | None = None,
+                          mode: Literal["constant", "schedule"] | None = None,
+                          temperature: int | None = None, day_temperature: int | None = None,
+                          dry_run: bool = True) -> dict:
+    """Change Night Light: turn it on/off, mode 'constant' (always warm) or 'schedule' (warm
+    from sunset to sunrise, using the system's Night Time schedule), night `temperature` and
+    `day_temperature` in kelvin (1000-6500, lower = warmer; 4500 is the default night value).
+    Only the given settings change. Undoable with undo_last. dry_run (default) shows the plan."""
+    return await nightlight.set_night_light(enabled, mode, temperature, day_temperature, dry_run)
+
+
+@tool(GNOME, name="set_night_light")
+async def gnome_set_night_light(enabled: bool | None = None,
+                                schedule: Literal["automatic", "manual"] | None = None,
+                                from_hour: float | None = None, to_hour: float | None = None,
+                                temperature: int | None = None, dry_run: bool = True) -> dict:
+    """Change Night Light: turn it on/off, schedule 'automatic' (sunset to sunrise) or
+    'manual' (from_hour to to_hour, hours of the day such as 20.5 = 20:30), `temperature` in
+    kelvin (lower = warmer; GNOME's default is 2700). Only the given settings change.
+    Undoable with undo_last. dry_run (default) shows the plan."""
+    return await gnome_nightlight.set_night_light(enabled, schedule, from_hour, to_hour,
+                                                  temperature, dry_run)
+
+
+@tool()
+def list_wallpapers(query: str | None = None, limit: int = 100) -> dict:
+    """Installed wallpapers (the wallpapers/ and backgrounds/ data folders): name, path and
+    kind (image, KDE wallpaper package, GNOME slideshow XML). `query` filters by words in the
+    name or path. Pass a name or path to set_wallpaper."""
+    return wallpaper.list_wallpapers(query, limit)
+
+
+@tool(KDE, GNOME)
+async def get_wallpaper() -> dict:
+    """The current desktop wallpaper: KDE per screen (plugin, image path, fill); GNOME the
+    light- and dark-style images, fill and background colour."""
+    if DESKTOP == GNOME:
+        return await gnome_wallpaper.get_wallpaper()
+    return await wallpaper.get_wallpaper()
+
+
+@tool(KDE, GNOME)
+async def set_wallpaper(image: str, screen: int | None = None,
+                        fill: Literal["crop", "fit", "stretch", "center", "tile", "span"] | None = None,
+                        dry_run: bool = True) -> dict:
+    """Set the desktop wallpaper to an image file, a KDE wallpaper package folder, or an
+    installed wallpaper's name from list_wallpapers. KDE: all screens, or one `screen` (index
+    from get_wallpaper). GNOME: one background for all screens (light and dark style); 'span'
+    is GNOME only. `fill` keeps the current one when left out. Undoable with undo_last.
+    dry_run (default) shows the plan and the current wallpaper."""
+    if DESKTOP == GNOME:
+        return await gnome_wallpaper.set_wallpaper(image, screen, fill, dry_run)
+    if fill == "span":
+        raise ValueError("fill 'span' is GNOME only; KDE sets each screen on its own")
+    return await wallpaper.set_wallpaper(image, screen, fill, dry_run)
 
 
 def _displays():
