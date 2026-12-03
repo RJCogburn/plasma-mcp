@@ -24,7 +24,7 @@ def _available(key: str) -> list[str] | None:
     """Allowed values: enum choices from gsettings, installed themes from disk."""
     if key in ("color-scheme", "accent-color"):
         lines = gs.value_range(IFACE, key).splitlines()
-        return [_unquote(l) for l in lines[1:]] if lines and lines[0] == "enum" else None
+        return [_unquote(x) for x in lines[1:]] if lines and lines[0] == "enum" else None
     sub, need = {"gtk-theme": ("themes", "gtk-"), "icon-theme": ("icons", "index.theme"),
                  "cursor-theme": ("icons", "cursors")}[key]
     roots = DATA_DIRS + ([Path.home() / ".themes"] if sub == "themes" else [Path.home() / ".icons"])

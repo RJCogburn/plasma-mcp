@@ -172,7 +172,7 @@ def test_shell_args_are_json_not_code(monkeypatch):
     monkeypatch.setattr(shell, "MessageBus", Bus)
     evil = '"; panels().forEach(function(p){p.remove()}); "'
     assert run(shell.run("out({ok: true});", plugin=evil)) == {"ok": True}
-    line = next(l for l in sent["script"].splitlines() if l.startswith("var ARGS = "))
+    line = next(x for x in sent["script"].splitlines() if x.startswith("var ARGS = "))
     assert json.loads(line.removeprefix("var ARGS = ").rstrip(";")) == {"plugin": evil}
 
 

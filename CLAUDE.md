@@ -193,6 +193,11 @@ scratchpad-style `/usr/bin/python3` + evdev UInput (dman has /dev/uinput ACL; th
 user's mouse. VERIFIED 2026-12-02: KDE virtual mouse/touchpad set+undo, repeat delay, us->us,de layouts + switch + undo
 (user OK'd); GNOME VM pointer/repeat/layouts + undo, dconf identical.
 
+Polish (2026-12-02): server._tidy runs on every registered tool: inspect.cleandoc descriptions, compact_schema (drops
+generated titles, optional `X | None = None` args advertised as plain X; the SDK still validates with its own model,
+so null is accepted), readOnlyHint for list_/get_/*_status + READ_ONLY names (keep in sync when adding read tools).
+KDE schemas ~8.2k tokens (was ~10.2k). Ruff pinned in pyproject (E4/E7/E9/F, line 120); CI runs it before pytest.
+
 ## Run
-    uv sync --extra dev && uv run pytest
+    uv sync --extra dev && uvx ruff check plasma_mcp tests scripts && uv run pytest
     claude mcp add plasma -- uv --directory ~/Desktop/Dev/plasma-mcp run plasma-mcp

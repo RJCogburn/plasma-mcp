@@ -89,7 +89,7 @@ def fake(monkeypatch):
         "org.gnome.settings-daemon.plugins.media-keys": {"path": "/x/", "keys": {
             "home": {"type": "as", "default": "['<Super>e']", "summary": "Home folder"}}}})
     monkeypatch.setattr(theme, "_available", lambda key: (
-        [l.strip("'") for l in ranges[key].splitlines()[1:]] if key in ranges else ["Adwaita", "HighContrast"]))
+        [x.strip("'") for x in ranges[key].splitlines()[1:]] if key in ranges else ["Adwaita", "HighContrast"]))
     taken = []
 
     def take(files, reason, reapply=None, after=None):

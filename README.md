@@ -8,7 +8,8 @@ KDE's own interfaces (D-Bus, KWin scripting and KConfig) instead of screenshots 
 simulated clicks.
 
 Every write can be previewed and undone. Ask your agent to "tile my editor next to the
-browser", "switch to a dark theme" or "tell me when the build notification arrives".
+browser", "switch to a dark theme", "turn on Night Light and slow my mouse down" or "tell me
+when the build notification arrives".
 
 **GNOME (beta):** the same server also runs on GNOME. It detects the desktop at startup
 and offers the tools that desktop supports. See [GNOME](#gnome).
@@ -104,6 +105,8 @@ uv tool upgrade plasma-mcp
 ## Tools
 
 The tier column refers to the permission tiers described [below](#permissions).
+
+[Settings](#settings) · [Windows](#windows) · [Virtual desktops](#virtual-desktops) · [Input devices](#input-devices) · [Night Light and wallpaper](#night-light-and-wallpaper) · [Apps](#apps) · [Screenshots](#screenshots) · [Displays](#displays) · [Accessibility tree](#accessibility-tree) · [Theming (needs KDE Customizer)](#theming-needs-kde-customizer) · [Notifications](#notifications) · [Media](#media) · [Audio](#audio) · [Network](#network) · [Bluetooth](#bluetooth) · [Power](#power) · [Global shortcuts](#global-shortcuts) · [Clipboard](#clipboard) · [Panels and widgets](#panels-and-widgets) · [Events](#events)
 
 ### Settings
 
@@ -456,10 +459,12 @@ Tools are grouped into tiers. You choose which tiers are enabled in
 ```toml
 [tiers]
 read = true        # default: on  (includes screenshots you approve in a dialog)
-write = true       # default: on  (settings, themes, windows, clipboard, apps, displays, audio,
-                   #               network, Bluetooth)
+write = true       # default: on  (settings, themes, windows, desktops, clipboard, apps, displays,
+                   #               audio, network, Bluetooth, Night Light, wallpaper, mouse and
+                   #               keyboard settings)
 dangerous = false  # default: off (panels and widgets, invoking shortcuts, closing windows,
-                   #               dropping the internet connection or a Bluetooth keyboard/mouse)
+                   #               dropping the internet connection or a Bluetooth keyboard/mouse,
+                   #               replacing the keyboard layouts)
 private = false    # default: off (other apps' notifications, the clipboard, dialog-free
                    #               screenshots, the accessibility tree)
 ```
@@ -582,6 +587,10 @@ Two KDE details matter here:
 - **No new networks or pairing.** `set_network` only brings up saved connections and
   `set_bluetooth` only connects paired devices; passwords, PINs and pairing stay in the
   system settings.
+- **Night Light's schedule is read-only on KDE.** Plasma's sunset/sunrise times also drive
+  automatic light/dark theme switching, so plasma-mcp leaves them to System Settings.
+- **No layout switching on GNOME.** `set_keyboard_layouts` works there, but switching the
+  active layout needs GNOME Shell and isn't offered yet.
 - **Do Not Disturb.** While it is on, only `critical` notifications pop up. plasma-mcp never
   changes your Do Not Disturb setting.
 
@@ -589,6 +598,7 @@ Two KDE details matter here:
 
 ```sh
 uv sync --extra dev
+uvx ruff check plasma_mcp tests scripts
 uv run pytest
 ```
 
@@ -596,7 +606,10 @@ uv run pytest
 - Every new tool must call `policy.require(<tier>)`, and every config write must go
   through `snapshots.take` before changing anything.
 - Test write tools on throwaway windows (a Tk or `kdialog` window you open yourself),
-  never on the user's own windows.
+  never on the user's own windows. Test pointer settings on a throwaway uinput device,
+  never the user's mouse.
+- Read-only tools get MCP's `readOnlyHint` from their name (`list_*`, `get_*`, `*_status`)
+  or from `READ_ONLY` in `server.py`; add new read tools there if their name doesn't say so.
 
 ## License
 

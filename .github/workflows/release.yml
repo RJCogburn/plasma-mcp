@@ -13,6 +13,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
       - run: uv sync --extra dev
+      - run: uvx ruff check plasma_mcp tests scripts
       - run: uv run pytest -q
       - run: uv build
       - name: Classifiers are valid on PyPI

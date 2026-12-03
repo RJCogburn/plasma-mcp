@@ -109,8 +109,6 @@ def sig(member, body, signature="s"):
 
 
 def test_extension_signals_feed_events(ext, monkeypatch):
-    texts = ["copied text"]
-
     async def go():
         h = events.Hub()
         h.active = {"windows", "desktops", "clipboard"}
@@ -152,7 +150,6 @@ def test_install_and_uninstall(tmp_path, monkeypatch):
 
 def test_wheel_ships_extension(tmp_path):
     import subprocess
-    import sys
     from pathlib import Path
     root = Path(__file__).parents[1]
     subprocess.run(["uv", "build", "--wheel", "-q", "-o", str(tmp_path)], cwd=root, check=True)

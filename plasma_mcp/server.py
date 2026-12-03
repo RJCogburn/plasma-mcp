@@ -13,6 +13,7 @@ from typing import Literal
 from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.shared.exceptions import MCPError
+from mcp.types import ToolAnnotations
 
 from . import __version__, events, policy
 from .desktop import DESKTOP, GNOME, KDE
@@ -53,8 +54,50 @@ def tool(*desktops: str, name: str | None = None):
     def deco(fn):
         if not desktops or DESKTOP in desktops:
             mcp.tool(name=name)(_explained(fn))
+            _tidy(mcp._tool_manager._tools[name or fn.__name__])
         return fn
     return deco
+
+
+READ_ONLY = {"current_theme", "check_theme", "theme_guide", "theme_options", "clipboard_history",
+             "accessibility_tree", "poll_events", "watch_notifications", "screenshot"}
+
+
+def is_read_only(name: str) -> bool:
+    """Tools that only look (MCP readOnlyHint): clients may run them without asking."""
+    return name.startswith(("list_", "get_")) or name.endswith("_status") or name in READ_ONLY
+
+
+def compact_schema(s):
+    """Smaller input schema for the same arguments: no generated titles, and an optional
+    argument (default None) is advertised as its plain type instead of anyOf [type, null].
+    Arguments are still validated by the SDK's own model, so None stays accepted."""
+    if isinstance(s, list):
+        return [compact_schema(x) for x in s]
+    if not isinstance(s, dict):
+        return s
+    out = {}
+    for k, v in s.items():
+        if k == "title":
+            continue
+        if k in ("properties", "$defs"):
+            out[k] = {name: compact_schema(sub) for name, sub in v.items()}
+        else:
+            out[k] = compact_schema(v)
+    alts = out.get("anyOf")
+    if alts and len(alts) == 2 and {"type": "null"} in alts and "default" in out and out["default"] is None:
+        (keep,) = [a for a in alts if a != {"type": "null"}]
+        out.pop("anyOf")
+        out.pop("default")
+        out = {**keep, **out}
+    return out
+
+
+def _tidy(t) -> None:
+    t.description = inspect.cleandoc(t.description or "")
+    t.parameters = compact_schema(t.parameters)
+    if is_read_only(t.name):
+        t.annotations = ToolAnnotations(read_only_hint=True)
 
 
 def _explained(fn):
