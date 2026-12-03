@@ -181,6 +181,18 @@ containment id (no appletsrc copy). GNOME: picture-uri + picture-uri-dark togeth
 Live test on KDE = night light settings with Active=false (invisible); kwinrc byte-identical after undo.
 VERIFIED 2026-12-02 GNOME VM: night light on (3006 K), wallpaper set, undo, dconf identical.
 
+Input devices (tools/inputdevices.py, gnome/inputdevices.py, input_restore.py): KWin /org/kde/KWin/InputDevice/eventN,
+props writable; setting one applies live AND KWin writes kcminputrc [Libinput][vendor][product][name] itself (it caches
+the file: restored files aren't reread, but cached values never get written back). Undo = input_restore (find by
+vendor/product/name, set old values; the true half of flat/adaptive and two_finger/edge pairs last) then copy kcminputrc.
+Keyboard repeat kcminputrc [Keyboard] KeyRepeat/RepeatDelay/RepeatRate via --notify. Layouts kxkbrc [Layout] Use/
+LayoutList/VariantList/DisplayNames + signal `/Layouts org.kde.keyboard.reloadConfig`. LESSON (found live): KWin ignores
+a deleted kxkbrc (Use=false keeps the loaded layouts) -> undo first writes the old list explicitly + reloads, then
+copies/deletes the file. Layout list = dangerous tier. LIVE TESTS: throwaway uinput devices via
+scratchpad-style `/usr/bin/python3` + evdev UInput (dman has /dev/uinput ACL; they never emit events) - never the
+user's mouse. VERIFIED 2026-12-02: KDE virtual mouse/touchpad set+undo, repeat delay, us->us,de layouts + switch + undo
+(user OK'd); GNOME VM pointer/repeat/layouts + undo, dconf identical.
+
 ## Run
     uv sync --extra dev && uv run pytest
     claude mcp add plasma -- uv --directory ~/Desktop/Dev/plasma-mcp run plasma-mcp

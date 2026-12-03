@@ -139,6 +139,22 @@ back with its name and position, but not the windows. KDE: KWin's
 dynamic workspaces off (`org.gnome.mutter dynamic-workspaces`), and GNOME only removes the
 last workspace.
 
+### Input devices
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `list_input_devices` | read | Mice, touchpads and keyboards with their settings, key repeat, and the keyboard layouts (current one marked). |
+| `set_pointer` | write | Mouse or touchpad: `speed` (-1 to 1), `acceleration` (`flat` / `adaptive`), `natural_scroll`, `left_handed`, `scroll_speed` (KDE), `middle_click_emulation`, `tap_to_click`, `disable_while_typing`, `scroll_method` (`two_finger` / `edge`). Settings the device doesn't support are refused. **Dry run by default**; undoable. |
+| `set_keyboard` | write | Key repeat on/off, `repeat_delay_ms`, `repeat_rate` (repeats per second). **Dry run by default**; undoable. |
+| `set_keyboard_layouts` | **dangerous** | Replace the layout list, e.g. `["us", "de(nodeadkeys)"]` (first = default). Unknown codes are refused with suggestions. **Dry run by default**; undoable. |
+| `switch_keyboard_layout` | write | KDE: switch to one of the configured layouts. |
+
+KDE sets each device on its own (`device` = id or name from `list_input_devices`) through
+KWin, which saves it to `kcminputrc`. Undo finds the device by vendor, product and name, so
+it still works after a reboot renumbers the devices. GNOME applies pointer settings per
+class (`device` = `mouse` or `touchpad`) and keeps input methods such as IBus when you
+replace the layouts.
+
 ### Night Light and wallpaper
 
 | Tool | Tier | What it does |
@@ -376,7 +392,7 @@ notification, not one per event.
 
 ## GNOME
 
-On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 53 tools. Media,
+On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 57 tools. Media,
 notifications (Do Not Disturb = GNOME's notification banners off), power, apps, screenshots,
 the accessibility tree, displays (no brightness), audio, network, Bluetooth, events and
 `undo_last` work as on KDE. These tools have GNOME versions:
@@ -399,6 +415,7 @@ the accessibility tree, displays (no brightness), audio, network, Bluetooth, eve
 | `list_desktops`, `switch_desktop`, `manage_desktops` | read / write | Workspaces (see [Virtual desktops](#virtual-desktops)). Listing and switching need the extension (version 3 for switching); names and count are gsettings. |
 | `night_light_status`, `set_night_light` | read / write | Night Light through gsettings (see [Night Light and wallpaper](#night-light-and-wallpaper)). |
 | `get_wallpaper`, `set_wallpaper` | read / write | `org.gnome.desktop.background`; one background for all screens. |
+| `list_input_devices`, `set_pointer`, `set_keyboard`, `set_keyboard_layouts` | read / write / **dangerous** | `org.gnome.desktop.peripherals.*` and `input-sources` (see [Input devices](#input-devices)). |
 | `get_clipboard` | **private** | The clipboard text. Needs the extension. |
 | `set_clipboard` | write | Put text on the clipboard. **Dry run by default.** Needs the extension. |
 
@@ -503,6 +520,10 @@ Two KDE details matter here:
   value, never spliced into its code. See `plasma_mcp/shell.py`. Wallpapers use the same
   API (the calls `plasma-apply-wallpaperimage` makes); undo re-applies each desktop's
   previous wallpaper plugin and settings instead of copying the applets file back.
+- **Input devices**: KWin's `org.kde.KWin.InputDevice` objects (one per device). Setting a
+  property applies it live and KWin saves it itself. Key repeat is kcminputrc `[Keyboard]`,
+  layouts are kxkbrc `[Layout]` plus the `org.kde.keyboard reloadConfig` signal, and
+  switching uses `org.kde.KeyboardLayouts`.
 - **Night Light**: KWin's `org.kde.KWin.NightLight` D-Bus object for live state and kwinrc
   `[NightColor]` for settings, written with `kwriteconfig6 --notify` (KWin watches the
   file). GNOME: `org.gnome.settings-daemon.plugins.color` and

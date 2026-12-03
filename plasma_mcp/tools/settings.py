@@ -14,6 +14,23 @@ def _group_args(group: str) -> list[str]:
     return out
 
 
+_ABSENT = "__plasma_mcp_absent__"
+
+
+def read_raw(file: str, group: str, key: str) -> str | None:
+    """The stored value, or None when the key isn't in the file (so undo can delete it)."""
+    r = subprocess.run(["kreadconfig6", "--file", file, *_group_args(group), "--key", key,
+                        "--default", _ABSENT], capture_output=True, text=True, timeout=10)
+    v = r.stdout.rstrip("\n")
+    return None if v == _ABSENT else v
+
+
+def kwrite_command(file: str, group: str, key: str, value: str | None) -> list[str]:
+    """kwriteconfig6 with --notify (apps watching the file reload); None deletes the key."""
+    cmd = ["kwriteconfig6", "--notify", "--file", file, *_group_args(group), "--key", key]
+    return cmd + (["--delete"] if value is None else [value])
+
+
 def get_setting(file: str, group: str, key: str) -> str:
     policy.require("read")
     r = subprocess.run(["kreadconfig6", "--file", file, *_group_args(group), "--key", key],

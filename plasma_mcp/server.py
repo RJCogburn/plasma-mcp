@@ -25,8 +25,10 @@ from .gnome import windows as gnome_windows
 from .gnome import displays as gnome_displays
 from .gnome import desktops as gnome_desktops
 from .gnome import nightlight as gnome_nightlight
+from .gnome import inputdevices as gnome_input
 from .gnome import wallpaper as gnome_wallpaper
 from .tools import a11y, audio, bluetooth, desktops, displays, network, nightlight, wallpaper
+from .tools import inputdevices
 from .tools import screenshot as shots
 from .tools import (apps, clipboard, media, notifications, panels, power, settings, shortcuts,
                     theme, windows)
@@ -658,6 +660,60 @@ async def set_wallpaper(image: str, screen: int | None = None,
     if fill == "span":
         raise ValueError("fill 'span' is GNOME only; KDE sets each screen on its own")
     return await wallpaper.set_wallpaper(image, screen, fill, dry_run)
+
+
+def _input():
+    return gnome_input if DESKTOP == GNOME else inputdevices
+
+
+@tool(KDE, GNOME)
+async def list_input_devices() -> dict:
+    """Mice, touchpads and keyboards with their settings: pointer speed (-1..1), acceleration
+    (flat/adaptive), natural scroll, left-handed, scroll speed, tap-to-click, ...; keyboard
+    repeat (delay in ms, rate per second) and layouts. KDE lists settings per device (id
+    for set_pointer); GNOME per class (mouse, touchpad)."""
+    return await _input().list_input_devices()
+
+
+@tool(KDE, GNOME)
+async def set_pointer(device: str, speed: float | None = None,
+                      acceleration: Literal["flat", "adaptive"] | None = None,
+                      natural_scroll: bool | None = None, left_handed: bool | None = None,
+                      scroll_speed: float | None = None, middle_click_emulation: bool | None = None,
+                      tap_to_click: bool | None = None, disable_while_typing: bool | None = None,
+                      scroll_method: Literal["two_finger", "edge"] | None = None,
+                      dry_run: bool = True) -> dict:
+    """Change mouse or touchpad settings. `device`: KDE an id or name from list_input_devices,
+    GNOME 'mouse' or 'touchpad'. speed -1 (slowest) to 1 (fastest), scroll_speed a
+    multiplier (KDE only). Only the given settings change; ones the device doesn't support
+    are refused. Undoable with undo_last. dry_run (default) shows the plan."""
+    return await _input().set_pointer(device, speed, acceleration, natural_scroll, left_handed,
+                                      scroll_speed, middle_click_emulation, tap_to_click,
+                                      disable_while_typing, scroll_method, dry_run)
+
+
+@tool(KDE, GNOME)
+async def set_keyboard(repeat: bool | None = None, repeat_delay_ms: int | None = None,
+                       repeat_rate: float | None = None, dry_run: bool = True) -> dict:
+    """Keyboard key repeat: on/off, delay before repeating (ms, 100-5000) and rate (repeats
+    per second). Undoable with undo_last. dry_run (default) shows the plan."""
+    return await _input().set_keyboard(repeat, repeat_delay_ms, repeat_rate, dry_run)
+
+
+@tool(KDE, GNOME)
+async def set_keyboard_layouts(layouts: list[str], dry_run: bool = True) -> dict:
+    """Replace the keyboard layout list (first = default), XKB codes with optional variant:
+    ["us", "de(nodeadkeys)"]. Unknown codes are refused with suggestions. Needs the
+    'dangerous' tier (a wrong list makes typing hard for the user). Undoable with undo_last.
+    dry_run (default) shows the current and new list."""
+    return await _input().set_keyboard_layouts(layouts, dry_run)
+
+
+@tool(KDE)
+async def switch_keyboard_layout(layout: str) -> dict:
+    """Switch the active keyboard layout to one of the configured ones (code such as "de",
+    its name, or 1-based number). Returns the previous one."""
+    return await inputdevices.switch_keyboard_layout(layout)
 
 
 def _displays():

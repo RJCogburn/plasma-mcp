@@ -13,26 +13,15 @@ from dbus_next import Message, MessageType
 from dbus_next.aio import MessageBus
 
 from .. import policy, snapshots
+from .settings import kwrite_command, read_raw
 
 FILE, GROUP = "kwinrc", "NightColor"
 MODES = {"constant": "Constant", "schedule": "DarkLight"}  # tool name -> kwinrc value
 DBUS_MODES = {0: "constant", 1: "schedule"}
 MIN_T, MAX_T = 1000, 6500
 DEFAULTS = {"Active": "false", "Mode": "DarkLight", "DayTemperature": "6500", "NightTemperature": "4500"}
-_ABSENT = "__plasma_mcp_absent__"
-
-
-def read_raw(file: str, group: str, key: str) -> str | None:
-    """The stored value, or None when the key isn't in the file (so undo can delete it)."""
-    r = subprocess.run(["kreadconfig6", "--file", file, "--group", group, "--key", key,
-                        "--default", _ABSENT], capture_output=True, text=True, timeout=10)
-    v = r.stdout.rstrip("\n")
-    return None if v == _ABSENT else v
-
-
 def write_command(key: str, value: str | None) -> list[str]:
-    cmd = ["kwriteconfig6", "--notify", "--file", FILE, "--group", GROUP, "--key", key]
-    return cmd + (["--delete"] if value is None else [value])
+    return kwrite_command(FILE, GROUP, key, value)
 
 
 async def props() -> dict:
