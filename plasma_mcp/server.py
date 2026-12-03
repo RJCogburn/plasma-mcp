@@ -28,7 +28,8 @@ from .gnome import desktops as gnome_desktops
 from .gnome import nightlight as gnome_nightlight
 from .gnome import inputdevices as gnome_input
 from .gnome import wallpaper as gnome_wallpaper
-from .tools import a11y, audio, bluetooth, desktops, displays, network, nightlight, wallpaper
+from .tools import a11y, audio, autostart, bluetooth, defaults, desktops, displays, network, nightlight
+from .tools import wallpaper
 from .tools import inputdevices
 from .tools import screenshot as shots
 from .tools import (apps, clipboard, media, notifications, panels, power, settings, shortcuts,
@@ -557,6 +558,42 @@ async def launch_app(app_id: str, dry_run: bool = True) -> dict:
     dry_run (default) only shows what would be launched."""
     lister = _windows().list_windows if DESKTOP in (KDE, GNOME) else None
     return await apps.launch_app(app_id, dry_run=dry_run, list_windows=lister)
+
+
+@tool()
+def list_default_apps(target: str | None = None) -> dict:
+    """Default applications. No target: one row per category (browser, email, file_manager,
+    text_editor, image_viewer, pdf_viewer, video_player, music_player; terminal on KDE) with
+    the app and its MIME types (`differs` lists types that open elsewhere). With a category or
+    a MIME type ("text/markdown", "x-scheme-handler/https"): the default plus installed apps
+    that can open it (candidates for set_default_app)."""
+    return defaults.list_default_apps(target)
+
+
+@tool()
+def set_default_app(target: str, app_id: str, dry_run: bool = True) -> dict:
+    """Make an installed app (desktop id, e.g. "org.kde.okular.desktop") the default for a
+    category from list_default_apps (all of its MIME types) or for one MIME type. Writes
+    ~/.config/mimeapps.list (on KDE also kdeglobals for browser/terminal). Undoable with
+    undo_last. dry_run (default) only shows the change."""
+    return defaults.set_default_app(target, app_id, dry_run)
+
+
+@tool()
+def list_autostart(include_system: bool = True) -> dict:
+    """Programs started at login: id, name, enabled, source (user / system / user override
+    of a system entry), command; `not_on_this_desktop` marks entries for other desktops."""
+    return autostart.list_autostart(include_system)
+
+
+@tool()
+def set_autostart(entry_id: str, enabled: bool, dry_run: bool = True) -> dict:
+    """Switch a login autostart entry (id from list_autostart) on or off, or start an
+    installed app at login (desktop id from list_apps, enabled=true). Never arbitrary
+    commands. Switching off a system entry needs the 'dangerous' tier (they are usually
+    session services). Takes effect at next login; undoable with undo_last. dry_run
+    (default) only shows the change."""
+    return autostart.set_autostart(entry_id, enabled, dry_run)
 
 
 @tool()

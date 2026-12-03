@@ -198,6 +198,16 @@ generated titles, optional `X | None = None` args advertised as plain X; the SDK
 so null is accepted), readOnlyHint for list_/get_/*_status + READ_ONLY names (keep in sync when adding read tools).
 KDE schemas ~8.2k tokens (was ~10.2k). Ruff pinned in pyproject (E4/E7/E9/F, line 120); CI runs it before pytest.
 
+Default apps + autostart (tools/defaults.py, tools/autostart.py, inifile.py = line-preserving ini edits; all desktops;
+KDE 73 tools, GNOME 61, other 30). Effective default = first INSTALLED [Default Applications] entry in spec order
+({desktop}-mimeapps.list before mimeapps.list, config dirs then data dirs), else `xdg-mime query default`; apps.index
+(include_hidden=True) counts NoDisplay handlers. Writes ~/.config/mimeapps.list (+ a ~/.config/{desktop}-mimeapps.list
+that names the type), KDE also kdeglobals BrowserApplication / TerminalService+TerminalApplication (reapply via
+kwriteconfig6 --notify) and runs kbuildsycoca6 (also an undo `after` cmd). Autostart: only installed apps can be added;
+disable = Hidden=true (system entry -> user override copy, dangerous tier); a bare Hidden mask is deleted to re-enable.
+Live tests: a fake MIME type (application/x-pmcp-test) + KCalc/Calculator autostart, never the user's real defaults.
+VERIFIED 2026-12-03: KDE (xdg-mime followed, mimeapps+kdeglobals byte-identical after undo) + GNOME VM (gio followed).
+
 ## Run
     uv sync --extra dev && uvx ruff check plasma_mcp tests scripts && uv run pytest
     claude mcp add plasma -- uv --directory ~/Desktop/Dev/plasma-mcp run plasma-mcp

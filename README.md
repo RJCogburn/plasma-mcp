@@ -183,7 +183,14 @@ dark-style background together, uses a wallpaper package's largest image, and al
 | `list_apps` | read | Installed applications from the app menu (desktop entries): id, name, description, categories. `query` filters, e.g. `"text editor"`. |
 | `launch_app` | write | Start an installed app by its desktop id. Only installed apps, never arbitrary commands. Returns the app's new windows so the window tools can act on them. **Dry run by default.** |
 
+| `list_default_apps` | read | Default apps per category (browser, email, file manager, text editor, image/PDF viewer, video/music player; terminal on KDE), or for one category or MIME type with the installed apps that can open it. |
+| `set_default_app` | write | Make an installed app the default for a category (all its MIME types) or one MIME type, e.g. `"x-scheme-handler/https"`. Writes `~/.config/mimeapps.list` (on KDE also the browser/terminal in `kdeglobals`). **Dry run by default.** |
+| `list_autostart` | read | Programs started at login: user entries, system entries and user overrides of them, enabled or not. |
+| `set_autostart` | write / **dangerous** | Switch an autostart entry on or off, or start an installed app at login. Never arbitrary commands. Switching off a system entry (usually a session service) needs `dangerous`. **Dry run by default.** |
+
 Apps work on every desktop (KDE launches through `kstart`, others through `gio launch`).
+Default apps and autostart follow the XDG specs, so they work on every desktop too;
+autostart changes take effect at the next login.
 
 ### Screenshots
 
@@ -395,8 +402,9 @@ notification, not one per event.
 
 ## GNOME
 
-On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 57 tools. Media,
-notifications (Do Not Disturb = GNOME's notification banners off), power, apps, screenshots,
+On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 61 tools. Media,
+notifications (Do Not Disturb = GNOME's notification banners off), power, apps (with default
+apps and autostart), screenshots,
 the accessibility tree, displays (no brightness), audio, network, Bluetooth, events and
 `undo_last` work as on KDE. These tools have GNOME versions:
 
@@ -461,8 +469,9 @@ Tools are grouped into tiers. You choose which tiers are enabled in
 read = true        # default: on  (includes screenshots you approve in a dialog)
 write = true       # default: on  (settings, themes, windows, desktops, clipboard, apps, displays,
                    #               audio, network, Bluetooth, Night Light, wallpaper, mouse and
-                   #               keyboard settings)
+                   #               keyboard settings, default apps, autostart)
 dangerous = false  # default: off (panels and widgets, invoking shortcuts, closing windows,
+                   #               switching off a system autostart entry,
                    #               dropping the internet connection or a Bluetooth keyboard/mouse,
                    #               replacing the keyboard layouts)
 private = false    # default: off (other apps' notifications, the clipboard, dialog-free

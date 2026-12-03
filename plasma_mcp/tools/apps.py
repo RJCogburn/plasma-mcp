@@ -66,8 +66,17 @@ def _shown(e: dict[str, str]) -> bool:
     return True
 
 
-def index() -> dict[str, dict]:
-    """desktop id -> {path, entry}. Earlier data dirs win (user entries override system)."""
+def _installed(e: dict[str, str]) -> bool:
+    """Any launchable application, menu entry or not (URL/MIME handlers are often NoDisplay)."""
+    if e.get("Type") != "Application" or e.get("Hidden") == "true":
+        return False
+    try_exec = e.get("TryExec")
+    return not try_exec or bool(shutil.which(try_exec) or os.access(try_exec, os.X_OK))
+
+
+def index(include_hidden: bool = False) -> dict[str, dict]:
+    """desktop id -> {path, entry}. Earlier data dirs win (user entries override system).
+    include_hidden also keeps NoDisplay entries and ones not shown on this desktop."""
     apps: dict[str, dict] = {}
     seen: set[str] = set()
     for base in _data_dirs():
@@ -80,7 +89,7 @@ def index() -> dict[str, dict]:
                 continue
             seen.add(app_id)  # a hidden user entry still masks the system one
             e = _parse(path)
-            if _shown(e):
+            if (_installed if include_hidden else _shown)(e):
                 apps[app_id] = {"path": str(path), "entry": e}
     return apps
 
