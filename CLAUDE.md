@@ -208,6 +208,20 @@ disable = Hidden=true (system entry -> user override copy, dangerous tier); a ba
 Live tests: a fake MIME type (application/x-pmcp-test) + KCalc/Calculator autostart, never the user's real defaults.
 VERIFIED 2026-12-03: KDE (xdg-mime followed, mimeapps+kdeglobals byte-identical after undo) + GNOME VM (gio followed).
 
+Power settings + inhibit (tools/powersettings.py, gnome/powersettings.py, tools/inhibit.py; KDE 77 tools, GNOME 65).
+KDE powerdevilrc [AC|Battery|LowBattery][Display|SuspendAndShutdown]: absent keys use defaults COMPUTED IN CODE
+(powerdevil daemon/powerdevilsettingsdefaults.cpp, mirrored in DIM/OFF/SUSPEND_DEFAULT; AutoSuspendAction default =
+Sleep(1) if logind CanSuspend and not a VM, else 0). Action enum 0 none/1 sleep/2 hibernate/8 shutdown/32 lock.
+kscreenlockerrc [Daemon] Autolock/Timeout(min)/LockOnResume. Reload = busctl PowerManagement reparseConfiguration +
+refreshStatus, /ScreenSaver org.kde.screensaver configure (also snapshot `after` cmds). GNOME: session idle-delay,
+plugins.power idle-dim + sleep-inactive-{ac,battery}-{timeout,type}, screensaver lock-enabled/lock-delay.
+Inhibit: KDE org.freedesktop.PowerManagement.Inhibit (+ org.freedesktop.ScreenSaver for screen), GNOME SessionManager
+Inhibit flags 4|8; held on a module-level bus connection (desktop drops them when it closes), auto-release task.
+LESSON: PowerDevil applies a new inhibition after ~5 s; list via PolicyAgent property RequestedInhibitions
+(rows [what, app, reason, mode, flags]); ListInhibitions is deprecated. Live tests: low_battery profile on this desktop
+(never active) + brief lock timeout change; never change the user's AC timeouts. VERIFIED 2026-12-03: KDE files
+byte-identical after undo, inhibit/list/release/expiry; GNOME VM dconf identical, inhibitor listed as sleep+idle.
+
 ## Run
     uv sync --extra dev && uvx ruff check plasma_mcp tests scripts && uv run pytest
     claude mcp add plasma -- uv --directory ~/Desktop/Dev/plasma-mcp run plasma-mcp

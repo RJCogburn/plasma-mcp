@@ -28,8 +28,9 @@ from .gnome import desktops as gnome_desktops
 from .gnome import nightlight as gnome_nightlight
 from .gnome import inputdevices as gnome_input
 from .gnome import wallpaper as gnome_wallpaper
+from .gnome import powersettings as gnome_power
 from .tools import a11y, audio, autostart, bluetooth, defaults, desktops, displays, network, nightlight
-from .tools import wallpaper
+from .tools import inhibit, powersettings, wallpaper
 from .tools import inputdevices
 from .tools import screenshot as shots
 from .tools import (apps, clipboard, media, notifications, panels, power, settings, shortcuts,
@@ -246,8 +247,79 @@ async def watch_notifications(seconds: float = 10.0, max_count: int = 20,
 @tool()
 async def power_status() -> dict:
     """AC vs battery, the lid, laptop batteries and wireless peripherals (mouse, keyboard,
-    headset: percentage, state, warning, minutes to empty/full) and the power profile."""
-    return await power.power_status()
+    headset: percentage, state, warning, minutes to empty/full) and the power profile. On KDE
+    and GNOME also `inhibitors` (apps currently keeping the machine awake) and
+    `our_inhibitions` (from inhibit_sleep)."""
+    out = await power.power_status()
+    if DESKTOP in (KDE, GNOME):
+        out["inhibitors"] = await inhibit.list_inhibitors()
+        out["our_inhibitions"] = inhibit.ours()
+    return out
+
+
+@tool(KDE)
+def get_power_settings() -> dict:
+    """Idle power settings per power profile (ac, battery, low_battery): minutes until the
+    screen dims, turns off and the machine suspends (0 = never) and the suspend action; the
+    screen lock (auto_lock, lock_minutes of idle, lock_on_resume); the active profile."""
+    return powersettings.get_power_settings()
+
+
+@tool(GNOME, name="get_power_settings")
+async def gnome_get_power_settings() -> dict:
+    """Idle power settings: minutes until the screen blanks (0 = never) and whether it dims
+    first; automatic suspend per power source (ac, battery: minutes, action); the screen lock
+    (auto_lock, lock_delay_seconds after the screen blanks)."""
+    return await gnome_power.get_power_settings()
+
+
+@tool(KDE)
+def set_power_settings(profile: Literal["ac", "battery", "low_battery"] = "ac",
+                       dim_minutes: float | None = None, screen_off_minutes: float | None = None,
+                       suspend_minutes: float | None = None,
+                       suspend_action: Literal["sleep", "hibernate", "shutdown", "lock"] | None = None,
+                       auto_lock: bool | None = None, lock_minutes: int | None = None,
+                       lock_on_resume: bool | None = None, dry_run: bool = True) -> dict:
+    """Change idle power settings for one power profile: minutes until the screen dims, turns
+    off, and the machine suspends (0 = never), what auto-suspend does; and the screen lock
+    (auto_lock, lock_minutes of idle, lock_on_resume; shared by all profiles). Only given
+    settings change. For a temporary "stay awake", use inhibit_sleep instead. Undoable with
+    undo_last. dry_run (default) shows the plan."""
+    return powersettings.set_power_settings(profile, dim_minutes, screen_off_minutes, suspend_minutes,
+                                            suspend_action, auto_lock, lock_minutes, lock_on_resume,
+                                            dry_run)
+
+
+@tool(GNOME, name="set_power_settings")
+async def gnome_set_power_settings(profile: Literal["ac", "battery"] = "ac",
+                                   screen_off_minutes: float | None = None, dim: bool | None = None,
+                                   suspend_minutes: float | None = None,
+                                   suspend_action: Literal["suspend", "hibernate", "shutdown", "logout",
+                                                           "interactive"] | None = None,
+                                   auto_lock: bool | None = None, lock_delay_seconds: int | None = None,
+                                   dry_run: bool = True) -> dict:
+    """Change idle power settings: minutes until the screen blanks (0 = never; shared by ac
+    and battery), dimming, automatic suspend for `profile` (minutes, 0 = never; action), and
+    the screen lock (auto_lock, lock_delay_seconds after blanking). Only given settings
+    change. For a temporary "stay awake", use inhibit_sleep instead. Undoable with undo_last.
+    dry_run (default) shows the plan."""
+    return await gnome_power.set_power_settings(profile, screen_off_minutes, dim, suspend_minutes,
+                                                suspend_action, auto_lock, lock_delay_seconds, dry_run)
+
+
+@tool(KDE, GNOME)
+async def inhibit_sleep(minutes: float = 60, reason: str = "agent task", screen: bool = False) -> dict:
+    """Keep the machine from sleeping for `minutes` (max 1440), e.g. during a long build or
+    download; `screen` also keeps the screen on and unlocked. Shown to the user as held by
+    plasma-mcp with `reason`. Ends after `minutes`, with release_inhibit, or when this server
+    stops. Changes no settings."""
+    return await inhibit.inhibit_sleep(minutes, reason, screen)
+
+
+@tool(KDE, GNOME)
+async def release_inhibit(inhibit_id: int | None = None) -> dict:
+    """End an inhibit_sleep early: one by id, or all of ours when no id is given."""
+    return await inhibit.release_inhibit(inhibit_id)
 
 
 @tool()

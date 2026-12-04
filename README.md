@@ -321,6 +321,12 @@ reverse `busctl` call.
 |---|---|---|
 | `power_status` | read | AC or battery, the lid, laptop batteries, wireless peripherals (mouse, keyboard, headset) and the power profile. |
 | `set_power_profile` | write | Switch between `power-saver`, `balanced` and `performance`. **Dry run by default.** The response names the previous profile (it isn't a config file, so `undo_last` doesn't cover it). |
+| `get_power_settings` | read | Idle settings: minutes until the screen dims, turns off and the machine suspends (per power profile on KDE: `ac`, `battery`, `low_battery`; per power source on GNOME), the suspend action, and the screen lock. |
+| `set_power_settings` | write | Change any of those; `0` minutes = never. Only the given settings change, and the desktop picks them up straight away. **Dry run by default.** |
+| `inhibit_sleep` | write | Keep the machine awake for a while (e.g. a long build or download), optionally with the screen on too. Shown as held by plasma-mcp with your reason; ends after `minutes`, with `release_inhibit`, or when the server stops. Changes no settings. |
+| `release_inhibit` | write | End one inhibition early, or all of plasma-mcp's. |
+
+On KDE and GNOME, `power_status` also lists which apps are keeping the machine awake.
 
 ### Global shortcuts
 
@@ -402,9 +408,9 @@ notification, not one per event.
 
 ## GNOME
 
-On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 61 tools. Media,
-notifications (Do Not Disturb = GNOME's notification banners off), power, apps (with default
-apps and autostart), screenshots,
+On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 65 tools. Media,
+notifications (Do Not Disturb = GNOME's notification banners off), power (with idle settings and
+sleep inhibition), apps (with default apps and autostart), screenshots,
 the accessibility tree, displays (no brightness), audio, network, Bluetooth, events and
 `undo_last` work as on KDE. These tools have GNOME versions:
 
@@ -427,6 +433,7 @@ the accessibility tree, displays (no brightness), audio, network, Bluetooth, eve
 | `night_light_status`, `set_night_light` | read / write | Night Light through gsettings (see [Night Light and wallpaper](#night-light-and-wallpaper)). |
 | `get_wallpaper`, `set_wallpaper` | read / write | `org.gnome.desktop.background`; one background for all screens. |
 | `list_input_devices`, `set_pointer`, `set_keyboard`, `set_keyboard_layouts` | read / write / **dangerous** | `org.gnome.desktop.peripherals.*` and `input-sources` (see [Input devices](#input-devices)). |
+| `get_power_settings`, `set_power_settings` | read / write | Screen blank (`screen_off_minutes`, shared by AC and battery), `dim` on/off, automatic suspend per power source, and the lock (`auto_lock`, `lock_delay_seconds` after the screen blanks). |
 | `get_clipboard` | **private** | The clipboard text. Needs the extension. |
 | `set_clipboard` | write | Put text on the clipboard. **Dry run by default.** Needs the extension. |
 
@@ -469,7 +476,8 @@ Tools are grouped into tiers. You choose which tiers are enabled in
 read = true        # default: on  (includes screenshots you approve in a dialog)
 write = true       # default: on  (settings, themes, windows, desktops, clipboard, apps, displays,
                    #               audio, network, Bluetooth, Night Light, wallpaper, mouse and
-                   #               keyboard settings, default apps, autostart)
+                   #               keyboard settings, default apps, autostart, idle power
+                   #               settings, keeping the machine awake)
 dangerous = false  # default: off (panels and widgets, invoking shortcuts, closing windows,
                    #               switching off a system autostart entry,
                    #               dropping the internet connection or a Bluetooth keyboard/mouse,
