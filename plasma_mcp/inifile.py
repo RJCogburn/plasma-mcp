@@ -20,6 +20,24 @@ def read_group(text: str, group: str) -> dict[str, str]:
     return out
 
 
+def groups(text: str) -> list[str]:
+    return [s.strip()[1:-1] for s in text.splitlines() if s.strip().startswith("[") and s.strip().endswith("]")]
+
+
+def remove_group(text: str, group: str) -> str:
+    """Drop [group] and its keys (plus the blank lines before the next group)."""
+    out, skip = [], False
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("["):
+            skip = s == f"[{group}]"
+        if not skip:
+            out.append(line)
+    while out and not out[-1].strip():
+        out.pop()
+    return "\n".join(out) + "\n" if out else ""
+
+
 def set_key(text: str, group: str, key: str, value: str | None) -> str:
     """Set (or with None, delete) `key` in [group], creating the group at the end if needed."""
     lines = text.splitlines()

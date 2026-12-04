@@ -30,7 +30,7 @@ from .gnome import inputdevices as gnome_input
 from .gnome import wallpaper as gnome_wallpaper
 from .gnome import powersettings as gnome_power
 from .tools import a11y, audio, autostart, bluetooth, defaults, desktops, displays, network, nightlight
-from .tools import inhibit, powersettings, wallpaper
+from .tools import inhibit, powersettings, wallpaper, windowrules
 from .tools import inputdevices
 from .tools import screenshot as shots
 from .tools import (apps, clipboard, media, notifications, panels, power, settings, shortcuts,
@@ -612,6 +612,42 @@ async def close_window(window_id: str, dry_run: bool = True) -> dict:
     if dry_run:
         return {"dry_run": True, "would_close": await w.describe(window_id)}
     return {"closed": await w.close(window_id)}
+
+
+@tool(KDE)
+async def list_window_rules() -> dict:
+    """KWin window rules: id, description, enabled, what they match (app = the `app` field of
+    list_windows, and/or title; exact / substring / regex) and what they set, each property
+    with its mode."""
+    return await windowrules.list_window_rules()
+
+
+@tool(KDE)
+async def add_window_rule(description: str, properties: dict, app: str | None = None,
+                          title: str | None = None,
+                          app_match: Literal["exact", "substring", "regex"] = "exact",
+                          title_match: Literal["exact", "substring", "regex"] = "substring",
+                          mode: Literal["apply", "force", "remember", "apply_now", "force_temporarily",
+                                        "dont_affect"] | None = None,
+                          dry_run: bool = True) -> dict:
+    """Add a KWin window rule for normal windows matching `app` (list_windows' `app`, e.g.
+    "firefox") and/or `title`. `properties` maps names to values: desktop (name or number, or
+    a list), screen (0-based), position [x, y], size [w, h], min_size, max_size, keep_above,
+    keep_below, fullscreen, maximize_horizontal, maximize_vertical, minimized, no_border,
+    skip_taskbar, skip_pager, skip_switcher, exclude_from_capture (true/false),
+    opacity_active, opacity_inactive (0-100), accept_focus, closeable. `mode` (default apply,
+    or force for size limits, opacity, focus and closeable): apply = when the window opens,
+    force = always, remember, apply_now = to open windows once, force_temporarily. Undoable
+    with undo_last. dry_run (default) shows the rule."""
+    return await windowrules.add_window_rule(description, properties, app, title, app_match,
+                                             title_match, mode, dry_run)
+
+
+@tool(KDE)
+async def remove_window_rule(rule_id: str, dry_run: bool = True) -> dict:
+    """Delete a KWin window rule by id (from list_window_rules). Undoable with undo_last.
+    dry_run (default) shows the rule that would go."""
+    return await windowrules.remove_window_rule(rule_id, dry_run)
 
 
 @tool()

@@ -222,6 +222,15 @@ LESSON: PowerDevil applies a new inhibition after ~5 s; list via PolicyAgent pro
 (never active) + brief lock timeout change; never change the user's AC timeouts. VERIFIED 2026-12-03: KDE files
 byte-identical after undo, inhibit/list/release/expiry; GNOME VM dconf identical, inhibitor listed as sleep+idle.
 
+Window rules (tools/windowrules.py, KDE only; 80 tools): ~/.config/kwinrulesrc [General] Order=id,... (legacy rules=/count=
+read as fallback) + one group per rule (schema kwin src/rulesettings.kcfg; modes 1 dont_affect/2 force/3 apply/4 remember/
+5 apply_now/6 force_temporarily; match 1 exact/2 substring/3 regex; types=1 normal windows). Force-only props (min/max
+size, opacity, acceptfocus, closeable) get mode force. Edited with inifile (KConfig escapes \\ and leading \s), then
+`busctl --user --expect-reply=false call org.kde.KWin /KWin org.kde.KWin reconfigure` (no-reply method; also the undo
+`after` cmd). match `app` = wmclass vs resourceClass (list_windows `app`). Desktops by name/number -> KWin ids.
+Live test: title-matched rule on a `kdialog --title pmcp-rule-test --textinputbox` window, never the user's apps.
+VERIFIED 2026-12-03: position/size/keep above/opacity forced, remove + 2 undos byte-identical, rule gone live after undo.
+
 ## Run
     uv sync --extra dev && uvx ruff check plasma_mcp tests scripts && uv run pytest
     claude mcp add plasma -- uv --directory ~/Desktop/Dev/plasma-mcp run plasma-mcp

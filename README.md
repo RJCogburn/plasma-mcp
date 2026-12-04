@@ -127,6 +127,13 @@ The tier column refers to the permission tiers described [below](#permissions).
 | `minimize_window` | write | Minimize a window, or restore it with `minimized=false`. |
 | `move_resize_window` | write | Move and resize a window to an exact frame geometry (unmaximizes it first). |
 | `close_window` | **dangerous** | Close a window like its close button does; apps can still ask to save unsaved work. Not undoable. **Dry run by default.** |
+| `list_window_rules` | read | KDE: KWin window rules, what they match and what they set. |
+| `add_window_rule` | write | KDE: a rule for windows of an `app` (as `list_windows` shows it) and/or a `title` (exact, substring or regex): desktop, screen, position, size, min/max size, keep above/below, fullscreen, maximize, minimized, no border, skip taskbar/pager/switcher, opacity, accept focus, closeable, exclude from screen capture. Each applies when the window opens (default), always (`force`), once to open windows (`apply_now`) and so on. **Dry run by default.** |
+| `remove_window_rule` | write | KDE: delete a rule by id. **Dry run by default.** |
+
+Window rules are what System Settings → Window Management → Window Rules edits, so
+rules you add show up there and the other way round. Changes apply straight away and
+`undo_last` reverts them.
 
 ### Virtual desktops
 
@@ -476,7 +483,7 @@ Tools are grouped into tiers. You choose which tiers are enabled in
 read = true        # default: on  (includes screenshots you approve in a dialog)
 write = true       # default: on  (settings, themes, windows, desktops, clipboard, apps, displays,
                    #               audio, network, Bluetooth, Night Light, wallpaper, mouse and
-                   #               keyboard settings, default apps, autostart, idle power
+                   #               keyboard settings, window rules, default apps, autostart, idle power
                    #               settings, keeping the machine awake)
 dangerous = false  # default: off (panels and widgets, invoking shortcuts, closing windows,
                    #               switching off a system autostart entry,
