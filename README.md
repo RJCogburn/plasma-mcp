@@ -106,7 +106,7 @@ uv tool upgrade plasma-mcp
 
 The tier column refers to the permission tiers described [below](#permissions).
 
-[Settings](#settings) · [Windows](#windows) · [Virtual desktops](#virtual-desktops) · [Input devices](#input-devices) · [Night Light and wallpaper](#night-light-and-wallpaper) · [Apps](#apps) · [Screenshots](#screenshots) · [Displays](#displays) · [Accessibility tree](#accessibility-tree) · [Theming (needs KDE Customizer)](#theming-needs-kde-customizer) · [Notifications](#notifications) · [Media](#media) · [Audio](#audio) · [Network](#network) · [Bluetooth](#bluetooth) · [Power](#power) · [Global shortcuts](#global-shortcuts) · [Clipboard](#clipboard) · [Panels and widgets](#panels-and-widgets) · [Events](#events)
+[Settings](#settings) · [Windows](#windows) · [Virtual desktops](#virtual-desktops) · [Input devices](#input-devices) · [Night Light and wallpaper](#night-light-and-wallpaper) · [Fonts](#fonts) · [Apps](#apps) · [Screenshots](#screenshots) · [Displays](#displays) · [Accessibility tree](#accessibility-tree) · [Theming (needs KDE Customizer)](#theming-needs-kde-customizer) · [Notifications](#notifications) · [Media](#media) · [Audio](#audio) · [Network](#network) · [Bluetooth](#bluetooth) · [Power](#power) · [Global shortcuts](#global-shortcuts) · [Clipboard](#clipboard) · [Panels and widgets](#panels-and-widgets) · [Events](#events)
 
 ### Settings
 
@@ -182,6 +182,20 @@ switching and stay as they are), `temperature` and `day_temperature` (1000-6500 
 (e.g. `20.5` = 20:30), and `temperature`. On GNOME `set_wallpaper` sets the light- and
 dark-style background together, uses a wallpaper package's largest image, and also offers
 `fill="span"`.
+
+### Fonts
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `get_fonts` | read | System fonts by role: family, size in points (KDE also weight and italic), plus text rendering settings. |
+| `set_fonts` | write | Change fonts by role. A font is `"Inter 10"`, a family alone, a size alone, or an object; parts you leave out keep their value, and the family must be installed (typos get suggestions). **Dry run by default**; undoable. |
+
+KDE roles: `general`, `fixed`, `small`, `toolbar`, `menu`, `window_title`; objects take
+`family`, `size`, `weight` (100-900) and `italic`. Running KDE apps pick up the change at
+once; antialiasing and hinting are shown but not changed. GNOME roles: `general`,
+`document`, `fixed`, `window_title` (a style goes in the family, e.g. `"Inter Bold 11"`);
+`set_fonts` also takes `text_scale` (0.5-3.0, enlarges all text), `antialiasing` and
+`hinting` (these switch font rendering to manual, or GNOME ignores them).
 
 ### Apps
 
@@ -415,7 +429,7 @@ notification, not one per event.
 
 ## GNOME
 
-On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 65 tools. Media,
+On GNOME (detected from `XDG_CURRENT_DESKTOP`), plasma-mcp offers 67 tools. Media,
 notifications (Do Not Disturb = GNOME's notification banners off), power (with idle settings and
 sleep inhibition), apps (with default apps and autostart), screenshots,
 the accessibility tree, displays (no brightness), audio, network, Bluetooth, events and
@@ -439,6 +453,7 @@ the accessibility tree, displays (no brightness), audio, network, Bluetooth, eve
 | `list_desktops`, `switch_desktop`, `manage_desktops` | read / write | Workspaces (see [Virtual desktops](#virtual-desktops)). Listing and switching need the extension (version 3 for switching); names and count are gsettings. |
 | `night_light_status`, `set_night_light` | read / write | Night Light through gsettings (see [Night Light and wallpaper](#night-light-and-wallpaper)). |
 | `get_wallpaper`, `set_wallpaper` | read / write | `org.gnome.desktop.background`; one background for all screens. |
+| `get_fonts`, `set_fonts` | read / write | `org.gnome.desktop.interface` fonts, text scale, antialiasing and hinting, and the window title font (see [Fonts](#fonts)). |
 | `list_input_devices`, `set_pointer`, `set_keyboard`, `set_keyboard_layouts` | read / write / **dangerous** | `org.gnome.desktop.peripherals.*` and `input-sources` (see [Input devices](#input-devices)). |
 | `get_power_settings`, `set_power_settings` | read / write | Screen blank (`screen_off_minutes`, shared by AC and battery), `dim` on/off, automatic suspend per power source, and the lock (`auto_lock`, `lock_delay_seconds` after the screen blanks). |
 | `get_clipboard` | **private** | The clipboard text. Needs the extension. |
@@ -482,7 +497,7 @@ Tools are grouped into tiers. You choose which tiers are enabled in
 [tiers]
 read = true        # default: on  (includes screenshots you approve in a dialog)
 write = true       # default: on  (settings, themes, windows, desktops, clipboard, apps, displays,
-                   #               audio, network, Bluetooth, Night Light, wallpaper, mouse and
+                   #               audio, network, Bluetooth, Night Light, wallpaper, fonts, mouse and
                    #               keyboard settings, window rules, default apps, autostart, idle power
                    #               settings, keeping the machine awake)
 dangerous = false  # default: off (panels and widgets, invoking shortcuts, closing windows,
@@ -557,6 +572,10 @@ Two KDE details matter here:
   `[NightColor]` for settings, written with `kwriteconfig6 --notify` (KWin watches the
   file). GNOME: `org.gnome.settings-daemon.plugins.color` and
   `org.gnome.SettingsDaemon.Color`.
+- **Fonts**: kdeglobals `[General]` font keys and `[WM] activeFont` (QFont strings), written
+  with `kwriteconfig6 --notify`, then the `org.kde.KDEPlatformTheme refreshFonts` signal and
+  `plasma-setup-xwayland`, as System Settings does. GNOME: `org.gnome.desktop.interface`
+  and `org.gnome.desktop.wm.preferences titlebar-font`. Installed families come from `fc-list`.
 - **Screenshots**: `org.freedesktop.portal.Screenshot`. The image comes back as a file
   URI in the request's `Response` signal; Pillow crops and scales it. Window crops map
   KWin's (or Mutter's) logical window geometry onto the image, which spans all screens.

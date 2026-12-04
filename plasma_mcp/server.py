@@ -29,7 +29,9 @@ from .gnome import nightlight as gnome_nightlight
 from .gnome import inputdevices as gnome_input
 from .gnome import wallpaper as gnome_wallpaper
 from .gnome import powersettings as gnome_power
+from .gnome import fonts as gnome_fonts
 from .tools import a11y, audio, autostart, bluetooth, defaults, desktops, displays, network, nightlight
+from .tools import fonts as fonts_mod
 from .tools import inhibit, powersettings, wallpaper, windowrules
 from .tools import inputdevices
 from .tools import screenshot as shots
@@ -815,6 +817,45 @@ async def gnome_set_night_light(enabled: bool | None = None,
     Undoable with undo_last. dry_run (default) shows the plan."""
     return await gnome_nightlight.set_night_light(enabled, schedule, from_hour, to_hour,
                                                   temperature, dry_run)
+
+
+@tool(KDE)
+def get_fonts() -> dict:
+    """System fonts by role (general, fixed, small, toolbar, menu, window_title): family, size
+    in points, weight (400 regular, 700 bold), italic; `default: true` when unset. Also the
+    font rendering settings (antialiasing, hinting, subpixel, forced DPI), read-only."""
+    return fonts_mod.get_fonts()
+
+
+@tool(KDE)
+def set_fonts(fonts: dict[str, str | float | dict], dry_run: bool = True) -> dict:
+    """Change system fonts. `fonts` maps roles (general, fixed, small, toolbar, menu,
+    window_title) to a font: 'Inter 10' (family + size), 'Inter' or 11 (change only one), or
+    {family, size, weight 100-900, italic}. Unnamed parts keep their current value; families
+    must be installed. Running KDE apps update at once. Undoable with undo_last. dry_run
+    (default) shows the plan."""
+    return fonts_mod.set_fonts(fonts, dry_run)
+
+
+@tool(GNOME, name="get_fonts")
+def gnome_get_fonts() -> dict:
+    """System fonts by role (general, document, fixed, window_title): family (may include a
+    style such as 'Bold') and size in points; plus text_scale, antialiasing, hinting and the
+    rendering mode (automatic or manual)."""
+    return gnome_fonts.get_fonts()
+
+
+@tool(GNOME, name="set_fonts")
+def gnome_set_fonts(fonts: dict[str, str | float | dict] | None = None, text_scale: float | None = None,
+                    antialiasing: Literal["none", "grayscale", "rgba"] | None = None,
+                    hinting: Literal["none", "slight", "medium", "full"] | None = None,
+                    dry_run: bool = True) -> dict:
+    """Change system fonts and text rendering. `fonts` maps roles (general, document, fixed,
+    window_title) to 'Family [Style] Size' (e.g. 'Inter 11', 'Inter Bold 11'), a family alone,
+    a size alone, or {family, size}. text_scale 0.5-3.0 enlarges all text (1.0 normal).
+    antialiasing/hinting also switch font rendering to manual. Undoable with undo_last.
+    dry_run (default) shows the plan."""
+    return gnome_fonts.set_fonts(fonts, text_scale, antialiasing, hinting, dry_run)
 
 
 @tool()

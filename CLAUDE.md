@@ -231,6 +231,15 @@ size, opacity, acceptfocus, closeable) get mode force. Edited with inifile (KCon
 Live test: title-matched rule on a `kdialog --title pmcp-rule-test --textinputbox` window, never the user's apps.
 VERIFIED 2026-12-03: position/size/keep above/opacity forced, remove + 2 undos byte-identical, rule gone live after undo.
 
+Fonts (tools/fonts.py KDE, gnome/fonts.py; get_fonts/set_fonts; KDE 82 tools, GNOME 67). KDE kdeglobals [General] font/
+fixed/smallestReadableFont/toolBarFont/menuFont + [WM] activeFont, QFont::toString (16 fields [+styleName]; defaults from
+plasma-workspace kcms/fonts/fontssettings.kcfg: Noto Sans 10/8, Hack 10). Apply like the KCM: kwriteconfig6 --notify, then
+`busctl --user emit /KDEPlatformTheme org.kde.KDEPlatformTheme refreshFonts` + /usr/lib/plasma-setup-xwayland (also undo
+`after` cmds). Changing family/weight/italic drops the styleName field. Antialias/hinting = fontconfig files the KCM writes
+-> read-only on KDE. GNOME: interface font-name/document/monospace, wm titlebar-font (turns off titlebar-uses-system-font),
+text-scaling-factor, antialiasing/hinting (+ font-rendering 'manual' on 47+). Families checked via fc-list (difflib hints).
+VERIFIED 2026-12-04: KDE small font 8->9 + undo (kdeglobals byte-identical); GNOME VM fonts/scale/hinting + undo, dconf identical.
+
 ## Run
     uv sync --extra dev && uvx ruff check plasma_mcp tests scripts && uv run pytest
     claude mcp add plasma -- uv --directory ~/Desktop/Dev/plasma-mcp run plasma-mcp
